@@ -1,0 +1,31 @@
+# Private runtime data, credentials, database files, and machine configuration
+/calculator/data/
+/备份/
+/公网试用地址.txt
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.log
+admin_token.txt
+gateway.key
+
+# Local screenshots and historical audit artifacts
+/预设截图_1128/
+/验收截图_v4/
+/V7.2审计报告.md
+/V7.3审计报告.md
+
+# Generated files and OS/editor metadata
+__pycache__/
+*.py[cod]
+.DS_Store
+.venv/
+venv/
+.pytest_cache/
+.idea/
+.vscode/

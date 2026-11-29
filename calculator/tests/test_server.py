@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""服务器的端到端测试：起一个临时服务器（数据放临时文件夹），走一遍 计算 → 试算 → 管理页。"""
+import concurrent.futures
+import csv
+import io
+import json
+import os
+import sqlite3
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, ROOT)
+import server  # noqa: E402
+
+
+class TestServer(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        server.DATA = cls.tmp.name
+        server.DB_PATH = os.path.join(cls.tmp.name, "bear.db")
+        server.TOKEN_PATH = os.path.join(cls.tmp.name, "admin_token.txt")
+        server.init_db()
+        server.ADMIN_TOKEN = server.load_token()
+        server.POOL = concurrent.futures.ThreadPoolExecutor(2)
+        server.SLOTS = threading.BoundedSemaphore(4)
+        cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        cls.port = cls.httpd.server_address[1]
+        threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
+        with open(os.path.join(HERE, "my_account.json"), encoding="utf-8") as f:
+            cls.raw = json.load(f)
+        cls.raw["player"] = {"name": "测试-服务器", "gid": "123"}
+        cls.raw["stats"] = {"gems": {"arc": [4, 4, 4, 4, 4, 4]}, "hunt": "6"}
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+        cls.httpd.server_close()
+        server.POOL.shutdown()
+        cls.tmp.cleanup()
+
+    def setUp(self):
+        server.FRATE = server.RateLimiter(6, 600)  # 每个测试单独算意见、计算的频率限制
+        server.RATE = server.RateLimiter(server.RATE_MAX, server.RATE_WINDOW)
+        server.PIN_FAILS.clear()
+
+    def call_raw(self, path, data, admin=False):
+        headers = {"Content-Type": "application/json"}
+        if admin:
+            headers["X-Admin-Token"] = server.ADMIN_TOKEN
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", headers=headers, data=data)
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read())
+
+    def small(self, name, gid, pin=None):
+        """计算快一点的请求（3 队）。"""
+        raw = json.loads(json.dumps(self.raw))
+        raw["marches"] = 3
+        raw["player"] = {"name": name, "gid": gid}
+        if pin is not None:
+            raw["player"]["pin"] = pin
+        return raw
+
+    def remove(self, pred):
+        st, summ = self.call("/api/admin/summary", admin=True)
+        for mb in summ["members"]:
+            if pred(mb):
+                self.call("/api/admin/delete", {"id": mb["id"], "whole_member": True}, admin=True)
+
+    def call(self, path, body=None, admin=False, ctype="application/json"):
+        headers = {"Content-Type": ctype}
+        if admin:
+            headers["X-Admin-Token"] = server.ADMIN_TOKEN
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", headers=headers,
+                                     data=None if body is None else json.dumps(body).encode("utf-8"))
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                raw = r.read()
+                return r.status, (json.loads(raw) if r.headers.get_content_type() == "application/json" else raw)
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read())
+
+    def count(self, table):
+        con = sqlite3.connect(server.DB_PATH)
+        try:
+            return con.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+        finally:
+            con.close()
+
+    def test_flow(self):
+        st, meta = self.call("/api/meta")
+        self.assertEqual(st, 200)
+        self.assertIn("stats", meta)
+        self.assertEqual(meta["version"], server.VERSION)
+        self.assertEqual(sorted(h["id"] for h in meta["heroes"] if h["excl"]), ["helga", "jabel", "marlin", "zoe"])
+
+        st, d = self.call("/api/plan", self.raw)
+        self.assertEqual(st, 200)
+        self.assertIn("sim", d["result"])
+        self.assertEqual((self.count("submissions"), self.count("marches")), (1, 7))
+
+        w = json.loads(json.dumps(self.raw))
+        w["inventory"]["inf"] = 260000
+        st, d2 = self.call("/api/whatif", w)
+        self.assertEqual(st, 200)
+        self.assertTrue(d2["result"]["fast"])
+        self.assertEqual((self.count("submissions"), self.count("marches")), (1, 7), "试算不能存进数据库")
+
+        st, bad = self.call("/api/whatif", dict(w, stats={"gems": {"inf": [1]}}))
+        self.assertEqual(st, 400)
+        self.assertIn("宝石", bad["error"]["zh"])
+
+        self.assertEqual(self.call("/api/admin/summary")[0], 401)
+        st, summ = self.call("/api/admin/summary", admin=True)
+        self.assertEqual(st, 200)
+        mb = summ["members"][0]
+        self.assertEqual(mb["stats"]["gems"]["arc"], [4] * 6)
+        self.assertIsNone(mb["stats"]["gems"]["inf"])
+        self.assertTrue(mb["x0_stats"]["has_self"])
+        self.assertGreater(mb["x0_stats"]["S"]["arc"], 1.0)
+        self.assertEqual(len(mb["plan"]), 7)
+
+        st, csv_bytes = self.call("/api/admin/export.csv", admin=True)
+        text = csv_bytes.decode("utf-8-sig")
+        self.assertIn("自开系数弓", text.splitlines()[0])
+        self.assertIn("4 4 4 4 4 4", text)
+
+        con = sqlite3.connect(server.DB_PATH)
+        rows = con.execute("SELECT march, role_zh, inf + cav + arc, total FROM latest_marches ORDER BY idx").fetchall()
+        stored = json.loads(con.execute("SELECT result FROM submissions").fetchone()[0])
+        con.close()
+        self.assertEqual(rows[0][:2], ("X0", "自己开车"))
+        self.assertTrue(all(r[2] == r[3] for r in rows))
+        self.assertNotIn("sim", stored)  # 拖动轴的模型数据不存
+
+        st, out = self.call("/api/admin/delete", {"id": mb["id"], "whole_member": True}, admin=True)
+        self.assertEqual(out["deleted"], 1)
+        self.assertEqual((self.count("submissions"), self.count("marches")), (0, 0))
+
+
+    def test_feedback(self):
+        before = self.count("feedback")
+        st, out = self.call("/api/feedback", {"name": " 测试\u0007成员 ", "kind": "bug", "lang": "zh",
+                                              "text": "  X2 的兵数好像不对\r\n\r\n\r\n\r\n请看看\u200b  "})
+        self.assertEqual((st, out), (200, {"ok": True}))
+        self.assertEqual(self.count("feedback"), before + 1)
+        self.assertEqual(self.call("/api/admin/feedback")[0], 401)
+        st, fb = self.call("/api/admin/feedback", admin=True)
+        self.assertEqual(st, 200)
+        it = fb["items"][0]
+        self.assertEqual((it["name"], it["kind"], it["text"], it["done"]), ("测试成员", "bug", "X2 的兵数好像不对\n\n请看看", False))
+        self.assertGreaterEqual(fb["open"], 1)
+        st, out = self.call("/api/admin/feedback", {"id": it["id"], "action": "done"}, admin=True)
+        self.assertEqual((st, out["changed"]), (200, 1))
+        st, fb = self.call("/api/admin/feedback", admin=True)
+        self.assertTrue(next(x for x in fb["items"] if x["id"] == it["id"])["done"])
+        self.assertEqual(self.call("/api/admin/feedback", {"id": it["id"], "action": "nope"}, admin=True)[0], 400)
+        self.assertEqual(self.call("/api/admin/feedback", {"id": it["id"], "action": "delete"})[0], 401)
+        st, out = self.call("/api/admin/feedback", {"id": it["id"], "action": "delete"}, admin=True)
+        self.assertEqual(out["changed"], 1)
+        self.assertEqual(self.count("feedback"), before)
+
+    def test_feedback_validation(self):
+        st, out = self.call("/api/feedback", {"text": " a "})
+        self.assertEqual(st, 400)
+        self.assertIn("2 个字", out["error"]["zh"])
+        st, out = self.call("/api/feedback", {"text": "长" * 1001})
+        self.assertEqual(st, 400)
+        self.assertIn("1000", out["error"]["zh"])
+        self.assertEqual(self.call("/api/feedback", ["not", "a", "dict"])[0], 400)
+        self.assertEqual(self.call("/api/feedback", {"text": ["不是", "文字"]})[0], 400)
+        st, _ = self.call("/api/feedback", {"text": "类型和名字格式不对也能存", "kind": ["idea"], "name": {"x": 1}})
+        self.assertEqual(st, 200)
+        st, fb = self.call("/api/admin/feedback", admin=True)
+        it = next(x for x in fb["items"] if x["text"] == "类型和名字格式不对也能存")
+        self.assertEqual((it["kind"], it["name"]), ("other", ""))
+        self.call("/api/admin/feedback", {"id": it["id"], "action": "delete"}, admin=True)
+        st, _ = self.call("/api/feedback", {"text": "没有类型也能存", "kind": "<script>"})
+        self.assertEqual(st, 200)
+        st, fb = self.call("/api/admin/feedback", admin=True)
+        it = next(x for x in fb["items"] if x["text"] == "没有类型也能存")
+        self.assertEqual((it["kind"], it["name"]), ("other", ""))
+        self.call("/api/admin/feedback", {"id": it["id"], "action": "delete"}, admin=True)
+
+    def test_feedback_rate_limit(self):
+        ids = []
+        for i in range(6):
+            self.assertEqual(self.call("/api/feedback", {"text": f"第 {i} 条意见"})[0], 200)
+        st, out = self.call("/api/feedback", {"text": "第 7 条意见"})
+        self.assertEqual(st, 429)
+        self.assertIn("频繁", out["error"]["zh"])
+        st, fb = self.call("/api/admin/feedback", admin=True)
+        ids = [x["id"] for x in fb["items"] if x["text"].endswith("条意见")]
+        self.assertEqual(len(ids), 6)
+        for i in ids:
+            self.call("/api/admin/feedback", {"id": i, "action": "delete"}, admin=True)
+
+    def test_json_only(self):
+        """别的网站用普通表单跨站提交（不是 JSON）会被挡住。"""
+        for path in ("/api/feedback", "/api/plan", "/api/whatif"):
+            st, out = self.call(path, {"text": "跨站提交"}, ctype="text/plain")
+            self.assertEqual(st, 415, path)
+            self.assertIn("计算器页面", out["error"]["zh"])
+        self.assertEqual(self.call("/api/feedback", {"text": "带 charset 也可以"}, ctype="application/json; charset=utf-8")[0], 200)
+        st, fb = self.call("/api/admin/feedback", admin=True)
+        for x in fb["items"]:
+            if x["text"] == "带 charset 也可以":
+                self.call("/api/admin/feedback", {"id": x["id"], "action": "delete"}, admin=True)
+
+
+class TestServerAudit(TestServer):
+    """审计问题 4、5、7。继承上面的临时服务器；只跑这里新加的测试。"""
+
+    def test_flow(self):  # 不重复跑上面的测试
+        pass
+
+    test_feedback = test_feedback_validation = test_feedback_rate_limit = test_json_only = test_flow
+
+    def test_robust_requests(self):
+        """请求体不是 JSON 对象（null、数组、数字、字符串）时回 400 和错误说明，不能直接断开（问题 7）。"""
+        for path, admin in (("/api/plan", False), ("/api/whatif", False), ("/api/feedback", False),
+                            ("/api/admin/delete", True), ("/api/admin/feedback", True), ("/api/admin/pin", True)):
+            for body in (b"null", b"[1, 2]", b"7", b'"x"'):
+                st, out = self.call_raw(path, body, admin)
+                self.assertEqual(st, 400, (path, body))
+                self.assertIn("zh", out["error"])
+
+    def test_spreadsheet_formula(self):
+        """游戏名填 =1+1，导出的 CSV 里要按纯文本（前面加 '），Excel 不会当公式算（问题 4）。"""
+        for name in ("=1+1", "+cmd", "-2+3", "@SUM(A1)"):
+            st, d = self.call("/api/plan", self.small(name, ""))
+            self.assertEqual((st, d["saved"]), (200, True))
+        st, csv_bytes = self.call("/api/admin/export.csv", admin=True)
+        names = [r[1] for r in list(csv.reader(io.StringIO(csv_bytes.decode("utf-8-sig"))))[1:]]
+        for name in ("=1+1", "+cmd", "-2+3", "@SUM(A1)"):
+            self.assertIn("'" + name, names)
+            self.assertNotIn(name, names)
+        self.remove(lambda mb: mb["name"] in ("=1+1", "+cmd", "-2+3", "@SUM(A1)"))
+
+    def test_save_code(self):
+        """提交口令（选填）：设了以后，别人用同一个游戏名 / ID 提交不会覆盖资料；方案照常显示（问题 5）。"""
+        st, d = self.call("/api/plan", self.small("口令测试", "777001", "kq79xz"))
+        self.assertEqual((st, d["saved"], d["pin_set"]), (200, True, True))
+        n0 = self.count("submissions")
+        st, d = self.call("/api/plan", self.small("冒名", "777001"))
+        self.assertEqual((st, d["saved"]), (200, False))
+        self.assertIn("没有保存", d["save_msg"]["zh"])
+        self.assertEqual(len(d["result"]["marches"]), 3)
+        st, d = self.call("/api/plan", self.small("冒名", "777001", "wrong9"))
+        self.assertEqual(d["saved"], False)
+        self.assertIn("口令不对", d["save_msg"]["zh"])
+        self.assertEqual(self.call("/api/plan", self.small("冒名", "777001", "a b"))[0], 400)
+        self.assertEqual(self.count("submissions"), n0)
+        st, d = self.call("/api/plan", self.small("口令测试", "777001", " ｋｑ７９ｘｚ "))  # 全角、空格也认
+        self.assertEqual((d["saved"], d["pin_set"]), (True, False))
+        self.assertEqual(self.count("submissions"), n0 + 1)
+        con = sqlite3.connect(server.DB_PATH)
+        dump = "\n".join(con.iterdump())
+        con.close()
+        self.assertNotIn("kq79xz", dump)  # 口令原文不进数据库
+        st, summ = self.call("/api/admin/summary", admin=True)
+        mb = next(m for m in summ["members"] if m["gid"] == "777001")
+        self.assertTrue(mb["has_pin"])
+        self.assertEqual(self.call("/api/admin/pin", {"id": mb["id"]})[0], 401)
+        st, out = self.call("/api/admin/pin", {"id": mb["id"]}, admin=True)
+        self.assertEqual(out["changed"], 1)
+        st, d = self.call("/api/plan", self.small("口令测试", "777001"))
+        self.assertTrue(d["saved"])
+        self.remove(lambda m: m["gid"] == "777001")
+
+    def test_save_code_lockout(self):
+        self.call("/api/plan", self.small("锁定测试", "777002", "good77"))
+        for _ in range(server.PIN_FAIL_MAX):
+            self.assertIn("口令不对", self.call("/api/plan", self.small("锁定测试", "777002", "bad777"))[1]["save_msg"]["zh"])
+        d = self.call("/api/plan", self.small("锁定测试", "777002", "good77"))[1]
+        self.assertEqual(d["saved"], False)
+        self.assertIn("太多次", d["save_msg"]["zh"])
+        self.remove(lambda m: m["gid"] == "777002")
+
+    def test_identity_flags(self):
+        """管理页标出：同名的不同成员、同一 ID 用过别的名字（问题 5）。成员识别方式不变：有 ID 按 ID，没有按名字。"""
+        for name, gid in (("同名甲", ""), ("同名甲", "880001"), ("改名前", "880002"), ("改名后", "880002")):
+            self.assertTrue(self.call("/api/plan", self.small(name, gid))[1]["saved"])
+        st, summ = self.call("/api/admin/summary", admin=True)
+        by = {(m["name"], m["gid"]): m for m in summ["members"]}
+        self.assertEqual(by[("同名甲", "")]["same_name"], 1)
+        self.assertEqual(by[("同名甲", "880001")]["same_name"], 1)
+        self.assertEqual(by[("改名后", "880002")]["other_names"], ["改名前"])
+        self.assertNotIn(("改名前", "880002"), by)
+        self.remove(lambda m: m["gid"] in ("880001", "880002") or (m["name"] == "同名甲" and not m["gid"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

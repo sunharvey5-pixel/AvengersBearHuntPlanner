@@ -1,0 +1,50 @@
+{
+  "_说明": [
+    "联盟设置，由管理员（你）修改；保存后下一次计算就生效，不用重启服务器。",
+    "join_cap / join_min：参加别人集结每队上限 / 推荐下限。自开队不限，只受出征容量限制。",
+    "tiers：参加集结的车分几档，按顺序给每位成员的队伍分配；per_member = 每人有几队进这一档；optional=true 的档位成员可以说「进不去」。",
+    "weight / range：这一档车的整场集结权重（普通车 = 1）和 [保守, 乐观] 范围，来自 V7.3 模型，都是模型假设，不是官方公式；打完熊按战报再调。",
+    "leaders：这一档车头的名字，只用来显示在调度建议里。",
+    "notice_zh / notice_en：页面上的数据保存说明，必须保留，让成员知道数据会被保存。",
+    "lead_order：参加队首位英雄同等级时，按首技能类别的先后排（attack 攻击、lethality 杀伤、dmg_taken 敌方受伤、chance_dmg 概率增伤、dot 持续伤害）。默认按 V7.3 报告：攻击类补另一个乘区，排在杀伤前；如果最强车上攻击类已经很多，可以把 lethality 调到前面。"
+  ],
+  "alliance": "AVG",
+  "server": 2355,
+  "join_cap": 100000,
+  "join_min": 90000,
+  "min_inf_per_march": 5000,
+  "default_hero_capacity": 13470,
+  "max_marches": 8,
+  "round_to": 100,
+  "lead_order": ["attack", "lethality", "dmg_taken", "chance_dmg", "dot"],
+  "notice_zh": "点「生成分兵方案」即表示同意：你填的游戏名、游戏 ID、兵力、英雄和属性会保存在 AVG 管理员的电脑上，只用于联盟打熊安排；试算不保存。",
+  "notice_en": "By tapping Generate plan you agree that your game name, game ID, troops, heroes and stats will be saved on the AVG admin's computer, only for bear-hunt planning. What-if trials are not saved.",
+  "self": {"zh": "自己开车", "en": "Your own rally", "weight": 1.4, "range": [1.0, 2.2]},
+  "stats_reference": {
+    "_说明": [
+      "管理员本人 2026-11-29 的属性（游戏里核对）。V7.3 的车权重是按这套属性定的：成员的属性和这里一样时，结果与 V7.3 完全相同；成员没填的项也按这里算。",
+      "成员自开队的伤害系数 = 成员的 (1+攻击%)(1+杀伤%)(1+集结杀伤技能%)×宠物系数 ÷ 这里算出的同一个数。以后按新战报重新校准车权重时，把这里也改成当时的数值。",
+      "other_attack / other_lethality = 研究、官职等其他来源，从白狮战报「加成详情」扣掉已知部分得到（攻击 393.9/380.6/405.6、杀伤 219.2/199.1/218.1，当时带霍华德/琴科/奎恩，史诗 +0 装备每人 18%）。成员不填这一项，按这里算。"
+    ],
+    "heroes": {"inf": "zoe", "cav": "jabel", "arc": "marlin"},
+    "gear": {"inf": {"rarity": "legend", "plus": 60, "mastery": 1},
+             "cav": {"rarity": "legend", "plus": 80, "mastery": 4},
+             "arc": {"rarity": "legend", "plus": 80, "mastery": 4}},
+    "excl": {"inf": 4, "cav": 2, "arc": 6},
+    "lord": {"inf": 68, "cav": 59.5, "arc": 68},
+    "set": 4.5,
+    "gems": {"inf": [3, 3, 3, 3, 3, 3], "cav": [2, 2, 2, 3, 2, 2], "arc": [3, 3, 3, 3, 3, 3]},
+    "master": 8.1,
+    "hunt": 3,
+    "gaze": 3,
+    "other_attack": {"inf": 313.3, "cav": 308.5, "arc": 325.0},
+    "other_lethality": {"inf": 105.2, "cav": 105.1, "arc": 104.1}
+  },
+  "whatif": {"_说明": "右侧拖动轴松手后重新分兵用的快速设置（不存数据库）。迭代少一些，误差约 0.03%，和取整误差差不多。", "iters": 400, "line_search": 24, "rate_per_10min": 120},
+  "tiers": [
+    {"id": "top", "zh": "最强车", "en": "Strongest rally", "leaders": "WERDAN", "weight": 4.6, "range": [2.5, 6.9], "per_member": 1, "optional": true},
+    {"id": "second", "zh": "第二强车", "en": "2nd strongest rally", "leaders": "dutl", "weight": 1.6, "range": [1.1, 2.5], "per_member": 1},
+    {"id": "early", "zh": "普通车（早加入）", "en": "Regular rally (join early)", "leaders": "", "weight": 1.15, "range": [1.0, 1.34], "per_member": 2},
+    {"id": "late", "zh": "普通车（补位）", "en": "Regular rally (fill-in)", "leaders": "", "weight": 1.0, "range": null, "per_member": 99}
+  ]
+}

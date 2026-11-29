@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>AvengersBearHuntPlanner · 管理</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/admin.js" defer></script>
+</head>
+<body>
+<div class="wrap wide" id="app">
+  <header class="top">
+    <div>
+      <h1>AvengersBearHuntPlanner · 管理</h1>
+      <p class="sub">成员提交的数据（只显示每人最新一次）</p>
+    </div>
+  </header>
+
+  <section class="card" id="login" hidden>
+    <h2>输入管理口令</h2>
+    <p class="hint">双击项目文件夹里的「查看管理后台.command」打开后台，或使用 calculator/data/store/admin_token.txt 中的口令。</p>
+    <form id="loginForm">
+      <label class="field"><span>口令</span><input id="token" autocomplete="off"></label>
+      <button type="submit" class="primary">进入</button>
+    </form>
+    <p class="error" id="loginErr" role="alert"></p>
+  </section>
+
+  <div id="main" hidden>
+    <section class="card">
+      <div class="stats">
+        <div><div class="stat" id="nMembers">0</div><div class="muted">成员</div></div>
+        <div><div class="stat" id="nSubs">0</div><div class="muted">累计计算次数</div></div>
+        <div><div class="stat" id="nTroops">0</div><div class="muted">成员总兵力</div></div>
+        <div><div class="stat" id="nFeedback">0</div><div class="muted">意见（未处理）</div></div>
+      </div>
+      <div class="toolbar mt">
+        <button type="button" id="refresh">刷新</button>
+        <button type="button" id="export">导出 CSV（Excel 可直接打开）</button>
+        <span class="muted" id="status"></span>
+      </div>
+    </section>
+
+    <section class="card" id="fbBox">
+      <h2>成员意见</h2>
+      <p class="hint" id="fbSummary">成员在页面底部意见栏提交的内容。未处理的排在前面。数据库里是 feedback 表。</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>时间</th><th>游戏名</th><th>类型</th><th>内容</th><th>状态</th><th></th></tr></thead>
+          <tbody id="fbList"></tbody>
+        </table>
+      </div>
+      <p class="muted" id="fbEmpty" hidden>还没有人提意见。</p>
+    </section>
+
+    <section class="card">
+      <h2>成员</h2>
+      <p class="hint">识别方式：填了游戏 ID 按 ID，没填按游戏名（同一人的新提交会顶替旧的）。「身份提醒」标出可能冒名或改名的情况：
+        没填 ID 的同名成员会互相覆盖；成员可以在计算页设「提交口令」（选填），设了以后口令不对的提交不保存，忘了口令在这里重置。</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr>
+            <th>游戏名</th><th>游戏 ID</th><th>身份提醒</th><th>最近提交</th><th class="num">次数</th><th class="num">总兵力</th>
+            <th class="num">盾 / 骑 / 弓</th><th class="num">不带英雄容量</th><th class="num">队数</th><th>参加队首位</th>
+            <th class="num">自开系数 盾/骑/弓</th><th class="num">狩猎本能</th><th></th>
+          </tr></thead>
+          <tbody id="members"></tbody>
+        </table>
+      </div>
+      <p class="muted" id="empty" hidden>还没有人提交过。</p>
+    </section>
+
+    <section class="card" id="detail" hidden></section>
+
+    <section class="card">
+      <h2>全部队伍</h2>
+      <p class="hint">每人最新一次提交的每一队。上面是按去向汇总，下面是明细（* = 参加队首位）。数据库里对应 latest_marches 视图。</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>去向</th><th class="num">队数</th><th class="num">盾</th><th class="num">骑</th><th class="num">弓</th><th class="num">合计</th></tr></thead>
+          <tbody id="roleSum"></tbody>
+        </table>
+      </div>
+      <div class="tablewrap mt">
+        <table>
+          <thead><tr><th>成员</th><th>队</th><th>去向</th><th>英雄</th><th class="num">盾</th><th class="num">骑</th><th class="num">弓</th><th class="num">合计</th><th class="num">上限</th></tr></thead>
+          <tbody id="allMarches"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>英雄统计</h2>
+      <p class="hint">按每人最新一次提交统计；「当首位」= 计算器把它安排为参加队首位的人数。</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>英雄</th><th>兵种</th><th class="num">拥有人数</th><th>首技能等级分布</th><th class="num">当首位</th></tr></thead>
+          <tbody id="heroStats"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+</body>
+</html>
