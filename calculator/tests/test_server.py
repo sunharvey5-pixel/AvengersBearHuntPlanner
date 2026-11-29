@@ -34,7 +34,7 @@ class TestServer(unittest.TestCase):
         cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
         cls.port = cls.httpd.server_address[1]
         threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
-        with open(os.path.join(HERE, "my_account.json"), encoding="utf-8") as f:
+        with open(os.path.join(HERE, "fixtures", "sample_profile.json"), encoding="utf-8") as f:
             cls.raw = json.load(f)
         cls.raw["player"] = {"name": "测试-服务器", "gid": "123"}
         cls.raw["stats"] = {"gems": {"arc": [4, 4, 4, 4, 4, 4]}, "hunt": "6"}

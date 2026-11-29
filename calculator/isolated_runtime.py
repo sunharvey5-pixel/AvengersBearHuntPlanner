@@ -63,8 +63,7 @@ def ensure_vm():
 
 
 def source_files():
-    files = [HERE.parent / "kingshot_bear_allocator.py", HERE.parent / "bear_config.json"]
-    files += [HERE / name for name in ("server.py", "security.py", "engine.py", "number_input.py", "alliance.json", "heroes.json", "stats.json")]
+    files = [HERE / name for name in ("allocator.py", "server.py", "security.py", "engine.py", "number_input.py", "alliance.json", "heroes.json", "stats.json")]
     files += sorted(p for p in (HERE / "static").rglob("*") if p.is_file() and not p.is_symlink()
                     and p.resolve().is_relative_to(HERE / "static") and p.suffix in (".html", ".js", ".css", ".png", ".svg"))
     return files

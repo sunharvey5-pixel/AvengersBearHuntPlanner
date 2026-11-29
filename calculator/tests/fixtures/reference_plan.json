@@ -1,0 +1,40 @@
+{
+  "_description": "Frozen V7.3 allocation for the reference-profile regression test. These expected values are independent of the production solver.",
+  "plan": {
+    "X0": [
+      18778,
+      44600,
+      30410
+    ],
+    "X1": [
+      5000,
+      10300,
+      84700
+    ],
+    "X2": [
+      11600,
+      46600,
+      41800
+    ],
+    "X3": [
+      39500,
+      33200,
+      17300
+    ],
+    "X4": [
+      39300,
+      33411,
+      17300
+    ],
+    "X5": [
+      50200,
+      24100,
+      11700
+    ],
+    "X6": [
+      50300,
+      24000,
+      11700
+    ]
+  }
+}

@@ -5,7 +5,6 @@
     "tiers: joining rally tiers assigned in order; per_member controls marches per member in a tier. An optional tier allows members to opt out.",
     "weight / range: relative whole-rally weight (regular rally = 1) and conservative/optimistic range. These V7.3 model assumptions are not an official formula; recalibrate from battle reports.",
     "leaders: rally leader names shown in dispatch guidance.",
-    "notice_zh / notice_en: legacy notice fields retained for compatibility; the member page does not display them.",
     "lead_order: first-skill class tie-breaker for joining leaders at the same level. V7.3 ranks attack before lethality for a separate multiplier; move lethality first if the strongest rally already has many attack skills. Other classes are damage-taken, chance-damage, and damage-over-time."
   ],
   "alliance": "AVG",
@@ -17,8 +16,6 @@
   "max_marches": 8,
   "round_to": 100,
   "lead_order": ["attack", "lethality", "dmg_taken", "chance_dmg", "dot"],
-  "notice_zh": "点「生成分兵方案」即表示同意：你填的游戏名、游戏 ID、兵力、英雄和属性会保存在 AVG 管理员的电脑上，只用于联盟打熊安排；试算不保存。",
-  "notice_en": "By tapping Generate plan you agree that your game name, game ID, troops, heroes and stats will be saved on the AVG admin's computer, only for bear-hunt planning. What-if trials are not saved.",
   "self": {"zh": "自己开车", "en": "Your own rally", "weight": 1.4, "range": [1.0, 2.2]},
   "stats_reference": {
     "_description": [

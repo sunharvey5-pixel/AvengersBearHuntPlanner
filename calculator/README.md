@@ -1,6 +1,6 @@
 # AvengersBearHuntPlanner — Operator and Developer Guide
 
-The planner assigns heroes and Infantry/Cavalry/Archers to marches, produces a dispatch order for each wave, and provides a browser-side What-if simulator backed by server recalculation. It uses the V7.3 robust allocator in `../kingshot_bear_allocator.py`.
+The planner assigns heroes and Infantry/Cavalry/Archers to marches, produces a dispatch order for each wave, and provides a browser-side What-if simulator backed by server recalculation. It uses the V7.3 robust allocation primitives in `allocator.py`.
 
 ## Start, update, stop, and back up
 
@@ -94,7 +94,9 @@ Tables: `submissions`, `marches`, `member_pins`, and `feedback`. Views: `latest_
 - `alliance.json`: limits, minimums, rally tiers/weights/leaders, lead-skill ordering, reference stats, and What-if settings.
 - `heroes.json`: hero metadata. `offensive: null` means the first skill is unverified, so the hero can fill capacity but cannot lead. Portraits belong at `static/heroes/<id>.png`.
 - `stats.json`: equipment, gem, Hunting Instinct, and pet conversion tables.
-- `../bear_config.json`: the reference allocator's example inventory, constraints, and comparison plans.
+- `allocator.py`: shared solvers and damage scenarios; the engine supplies live inventory and rally constraints.
+- `tests/fixtures/sample_profile.json`: reusable test input.
+- `tests/fixtures/reference_plan.json`: frozen expected allocation used to detect numerical regressions.
 
 For isolated deployment, rerun a launcher after edits to rebuild copied files. The direct development server rereads configuration on calculation requests.
 

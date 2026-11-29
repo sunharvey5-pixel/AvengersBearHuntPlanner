@@ -77,7 +77,6 @@ console.log(JSON.stringify(failures));
                      args={"p0": "Zoe first skill level", "p1": "1", "p2": "5"}),
             {"zh": "旧提示", "en": "Keep X1 for the strongest rally and join as soon as it opens. If it's away, send X2 instead."},
             {"zh": "旧提示", "en": "Regular rally (join early)"},
-            {"zh": "旧提示", "en": server.meta()["notice"]["en"]},
             engine.m("人名", "Please choose Wrong token's first skill level",
                      key="Please choose {p0}'s first skill level", args={"p0": "Wrong token"}),
         ]
@@ -92,8 +91,7 @@ console.log(JSON.stringify(failures));
                 self.assertIn("90,000", rows[0])
                 self.assertIn("Zoe", rows[1])
                 self.assertIn("X2", rows[2])
-                self.assertIn("AVG", rows[4])
-                self.assertIn("Wrong token", rows[5], "A hero/leader name must not be translated as a message")
+                self.assertIn("Wrong token", rows[4], "A hero/leader name must not be translated as a message")
         self.assertEqual(self.js("console.log(JSON.stringify(I.message(input,'zh')));", messages[0]), "保留中文")
         self.assertEqual(self.js("console.log(JSON.stringify(I.message(input,'en')));", messages[0]), messages[0]["en"])
 

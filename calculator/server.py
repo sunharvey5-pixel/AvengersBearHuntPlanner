@@ -776,7 +776,6 @@ def meta():
         "languages": list(engine.SUPPORTED_LANGUAGES),
         "join_cap": a["join_cap"], "join_min": a.get("join_min", 0), "max_marches": a.get("max_marches", 8),
         "default_hero_capacity": a.get("default_hero_capacity", 13470),
-        "notice": {"zh": a.get("notice_zh", ""), "en": a.get("notice_en", "")},
         "self": {"zh": a["self"]["zh"], "en": a["self"]["en"]},
         "tiers": [{"id": t["id"], "zh": t["zh"], "en": t["en"], "leaders": t.get("leaders", ""),
                    "optional": bool(t.get("optional"))} for t in a["tiers"]],

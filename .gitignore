@@ -1,7 +1,7 @@
 # Private runtime data, credentials, database files, and machine configuration
 /calculator/data/
-/备份/
-/公网试用地址.txt
+/backups/
+/PUBLIC_TRIAL_URL.txt
 .env
 .env.*
 !.env.example
@@ -14,12 +14,6 @@
 admin_token.txt
 gateway.key
 
-# Local screenshots and historical audit artifacts
-/预设截图_1128/
-/验收截图_v4/
-/V7.2审计报告.md
-/V7.3审计报告.md
-
 # Generated files and OS/editor metadata
 __pycache__/
 *.py[cod]
@@ -29,14 +23,3 @@ venv/
 .pytest_cache/
 .idea/
 .vscode/
-
-# Generated English paths and legacy local launcher aliases
-/backups/
-/PUBLIC_TRIAL_URL.txt
-/启动计算器.command
-/停止计算器.command
-/开启公网试用.command
-/关闭公网试用.command
-/查看公网试用.command
-/查看管理后台.command
-/备份计算器数据.command

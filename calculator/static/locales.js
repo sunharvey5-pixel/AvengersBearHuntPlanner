@@ -16,8 +16,6 @@
     bulk_hint: ["Solo completa héroes seleccionados sin nivel. Conserva los niveles ya indicados.", "Hanya mengisi hero terpilih yang levelnya kosong. Level yang sudah diisi tetap dipertahankan.", "Ergänzt nur ausgewählte Helden ohne Stufe. Bereits gesetzte Stufen bleiben erhalten.", "Заполняются только выбранные герои без уровня. Уже указанные уровни сохраняются."],
     number_hint: ["Los porcentajes aceptan 8.1, 8,1 y 34+34; los separadores de miles siguen el idioma usado al introducir el valor.", "Persentase menerima 8.1, 8,1, dan 34+34; pemisah ribuan mengikuti bahasa saat angka dimasukkan.", "Prozentwerte erlauben 8.1, 8,1 und 34+34; Tausenderzeichen folgen der Sprache bei der Eingabe.", "Проценты принимают 8.1, 8,1 и 34+34; разделители тысяч зависят от языка в момент ввода."],
     language: ["Idioma", "Bahasa", "Sprache", "Язык"],
-    langBtn: ["Español", "Indonesia", "Deutsch", "Русский"],
-    lang_aria: ["Elegir idioma", "Pilih bahasa", "Sprache wählen", "Выбрать язык"],
     title: ["AvengersBearHuntPlanner", "AvengersBearHuntPlanner", "AvengersBearHuntPlanner", "AvengersBearHuntPlanner"],
     sub: ["Alianza {alliance} · servidor {server}", "Aliansi {alliance} · server {server}", "Allianz {alliance} · Server {server}", "Альянс {alliance} · сервер {server}"],
     tabs_label: ["Pasos", "Langkah", "Schritte", "Этапы"],

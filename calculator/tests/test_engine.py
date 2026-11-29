@@ -13,16 +13,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 import engine  # noqa: E402
-import kingshot_bear_allocator as kba  # noqa: E402
+import allocator  # noqa: E402
 
-T = kba.TYPES
+T = allocator.TYPES
 ALLIANCE = engine.load_alliance()
 HEROES = engine.load_heroes()
 BY_ID = {h["id"]: h for h in HEROES}
 
 
-def my_account():
-    with open(os.path.join(HERE, "my_account.json"), encoding="utf-8") as f:
+def sample_profile():
+    with open(os.path.join(HERE, "fixtures", "sample_profile.json"), encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -60,20 +60,20 @@ def check_rules(tc, raw, res):
 
 class TestSolver(unittest.TestCase):
     def test_fast_solver_matches_original_and_reproduces_v73(self):
-        """Match the reference solver bit for bit and reproduce the V7.3 fixed plan in bear_config.json."""
-        raw = my_account()
+        """Match the reference solver bit for bit and reproduce the V7.3 frozen reference allocation in fixtures/reference_plan.json."""
+        raw = sample_profile()
         inp = engine.parse_input(raw, ALLIANCE, HEROES)
         roles = engine.plan_roles(inp, ALLIANCE)
         v73 = [["zoe", "jabel", "marlin"], ["chenko", "saul"], ["yeonwoo", "petra", "howard"],
                ["amane", "fahd", "forrest"], ["amadeus", "hilde", "diana"], [], []]
         cfg, marches, cap, lim, lbs, _, _ = engine.build_model(inp, roles, v73, ALLIANCE)
-        lo, hi = kba.bounds(cfg, marches, lim)
-        x_old, _ = kba.solve_robust(cfg, marches, lim, lo, hi, lbs=lbs)
+        lo, hi = allocator.bounds(cfg, marches, lim)
+        x_old, _ = allocator.solve_robust(cfg, marches, lim, lo, hi, lbs=lbs)
         x_new = engine.robust_solve(cfg, marches, lim, lo, hi, lbs=lbs)
         self.assertEqual(max(abs(x_old[i][t] - x_new[i][t]) for i in range(7) for t in T), 0.0)
-        plan = kba.round_plan(x_new, cfg, lim, lo, hi, 100, lbs)
-        with open(os.path.join(os.path.dirname(ROOT), "bear_config.json"), encoding="utf-8") as f:
-            fixed = json.load(f)["fixed"]
+        plan = allocator.round_plan(x_new, cfg, lim, lo, hi, 100, lbs)
+        with open(os.path.join(HERE, "fixtures", "reference_plan.json"), encoding="utf-8") as f:
+            fixed = json.load(f)["plan"]
         for i in range(7):
             self.assertEqual([plan[i][t] for t in T], fixed[f"X{i}"], f"X{i}")
 
@@ -81,7 +81,7 @@ class TestSolver(unittest.TestCase):
 class TestMyAccount(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.raw = my_account()
+        cls.raw = sample_profile()
         cls.res, cls.inp = engine.compute(cls.raw)
 
     def test_rules(self):
@@ -236,7 +236,7 @@ def ref_stats():
 class TestStats(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.base, _ = engine.compute(my_account())
+        cls.base, _ = engine.compute(sample_profile())
 
     def plans(self, res):
         return [x["troops"] for x in res["marches"]]
@@ -259,26 +259,26 @@ class TestStats(unittest.TestCase):
 
     def test_blank_or_same_as_admin_is_exactly_v73(self):
         for stats in ({}, ref_stats()):
-            raw = my_account()
+            raw = sample_profile()
             raw["stats"] = stats
             res, _ = engine.compute(raw)
             self.assertEqual(res["sim"]["S"][0], [1.0, 1.0, 1.0])
             self.assertEqual(self.plans(res), self.plans(self.base))
 
     def test_explicit_ones_are_bit_identical(self):
-        raw = my_account()
+        raw = sample_profile()
         inp = engine.parse_input(raw, ALLIANCE, HEROES)
         roles = engine.plan_roles(inp, ALLIANCE)
         team = engine.assign_heroes(inp, roles, ALLIANCE, HEROES)
         cfg, marches, cap, lim, lbs, _, _ = engine.build_model(inp, roles, team, ALLIANCE)
-        lo, hi = kba.bounds(cfg, marches, lim)
+        lo, hi = allocator.bounds(cfg, marches, lim)
         a = engine.robust_solve(cfg, marches, lim, lo, hi, lbs=lbs, iters=60, min_iters=0)
         b = engine.robust_solve(cfg, marches, lim, lo, hi, lbs=lbs, iters=60, min_iters=0,
                                 S=[{t: 1.0 for t in T} for _ in marches])
         self.assertEqual(a, b)
 
     def test_weaker_rally_gets_fewer_troops(self):
-        raw = my_account()
+        raw = sample_profile()
         raw["stats"] = {"gems": {t: [1] * 6 for t in T}, "lord": {t: 30 for t in T}, "excl": {"arc": 0}, "gaze": 0}
         res, _ = engine.compute(raw)
         check_rules(self, raw, res)
@@ -288,7 +288,7 @@ class TestStats(unittest.TestCase):
         self.assertLess(res["marches"][0]["total"], self.base["marches"][0]["total"])
 
     def test_stronger_rally_gets_more_troops(self):
-        raw = my_account()
+        raw = sample_profile()
         st = ref_stats()
         st["gems"] = {t: [8] * 6 for t in T}
         st["excl"] = {"inf": 10, "cav": 10, "arc": 10}
@@ -299,7 +299,7 @@ class TestStats(unittest.TestCase):
         self.assertGreater(res["marches"][0]["total"], self.base["marches"][0]["total"])
 
     def test_hunting_instinct_only_scales(self):
-        raw = my_account()
+        raw = sample_profile()
         raw["stats"] = {"hunt": 11}
         res, _ = engine.compute(raw)
         self.assertEqual(res["sim"]["S"][0], [1.0, 1.0, 1.0])
@@ -323,7 +323,7 @@ class TestStats(unittest.TestCase):
         self.assertTrue(res["sim"]["x0"]["excl_ref"]["arc"])
 
     def test_fast_mode_close_to_full(self):
-        raw = my_account()
+        raw = sample_profile()
         full, _ = engine.compute(raw)
         fast, _ = engine.compute(raw, fast=True)
         check_rules(self, raw, fast)
@@ -337,7 +337,7 @@ class TestStats(unittest.TestCase):
 
     def test_polish_fixes_rounding_loss_in_top_rally(self):
         """Repair rounding losses such as 99,800 in the strongest rally without reducing the objective."""
-        raw = my_account()
+        raw = sample_profile()
         raw["stats"] = {"gear": {"arc": {"rarity": "epic", "plus": 50}}, "excl": {"arc": 3}, "lord": {"arc": 34},
                         "gems": {"arc": [2, 2, 2, 2, 2, 0]}, "hunt": 5}
         res, _ = engine.compute(raw)
@@ -352,7 +352,7 @@ class TestJsModel(unittest.TestCase):
         node = shutil.which("node")
         if not node:
             self.skipTest("没有 node")
-        res, inp = engine.compute(my_account())
+        res, inp = engine.compute(sample_profile())
         sim = res["sim"]
         slot = {t: (sim["slot"][t] or {}).get("id") for t in T}
         effs = [sim["eff"]]
@@ -462,7 +462,7 @@ class TestReplan(unittest.TestCase):
 
     def test_full_capacity(self):
         """Six full marches must replace weaker troops when adding Archers; additional already-idle Infantry has no benefit."""
-        raw = my_account()
+        raw = sample_profile()
         raw["marches"] = 6
         changes = [{"inv": {"arc": 10000}}, {"inv": {"arc": 30000}}, {"inv": {"cav": 10000}},
                    {"inv": {"inf": 10000}}, {"inv": {"arc": -30000}}]
@@ -479,7 +479,7 @@ class TestReplan(unittest.TestCase):
         self.assertGreater(beyond[0], 100.5)                                 # The Archer curve must continue increasing beyond the current count.
 
     def test_room_left(self):
-        raw = my_account()  # Seven marches still have spare capacity.
+        raw = sample_profile()  # Seven marches still have spare capacity.
         changes = [{"inv": {"inf": -30000}}, {"inv": {"cav": 10000}}, {"inv": {"arc": 30000}},
                    {"stats": {"gems": {"arc": [9] * 6}, "hunt": "8"}}]
         base, out = self.run_cases(raw, changes)
@@ -491,13 +491,13 @@ class TestMinimums(unittest.TestCase):
     """Warn when the combined recommended size and minimum-Infantry requirements are infeasible (audit issue 3)."""
 
     def test_self_rally_minimum_counts(self):
-        raw = my_account()
+        raw = sample_profile()
         raw["inventory"], raw["marches"] = {"inf": 30000, "cav": 30000, "arc": 30000}, 2
         res, _ = engine.compute(raw)  # Reserving 5,000 Infantry for the own rally leaves the joining march below 90,000.
         self.assertTrue(any("推荐的人数" in n["zh"] for n in res["notes"]))
 
     def test_enough_troops_keeps_minimum(self):
-        raw = my_account()
+        raw = sample_profile()
         raw["inventory"], raw["marches"] = {"inf": 40000, "cav": 30000, "arc": 30000}, 2
         res, _ = engine.compute(raw)
         self.assertFalse(any("推荐的人数" in n["zh"] for n in res["notes"]))

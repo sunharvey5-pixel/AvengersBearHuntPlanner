@@ -8,12 +8,12 @@ import os
 import re
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
-import kingshot_bear_allocator as kba  # noqa: E402
-import number_input  # noqa: E402
+import allocator
+import number_input
 
-TYPES = kba.TYPES  # ("inf", "cav", "arc")
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+TYPES = allocator.TYPES  # ("inf", "cav", "arc")
 TYPE_NAME = {"inf": ("盾兵", "Infantry"), "cav": ("骑兵", "Cavalry"), "arc": ("弓兵", "Archers")}
 DEFAULT_LEAD_ORDER = ["attack", "lethality", "dmg_taken", "chance_dmg", "dot"]
 
@@ -408,9 +408,9 @@ def assign_heroes(inp, roles, alliance, heroes):
 
 # ------------------------------------------------------------------ 3. Troop optimization
 def scenario_models(cfg, marches):
-    """Group kba.scenario_list scenarios by damage model: models=(alpha,kInf,kCav,kArc), scenarios=(probability,weights,model index)."""
+    """Group allocator.scenario_list scenarios by damage model: models=(alpha,kInf,kCav,kArc), scenarios=(probability,weights,model index)."""
     models, scen = [], []
-    for p, W, md, _ in kba.scenario_list(cfg, marches):
+    for p, W, md, _ in allocator.scenario_list(cfg, marches):
         key = (md["alpha"], md["k"]["inf"], md["k"]["cav"], md["k"]["arc"])
         if key not in models:
             models.append(key)
@@ -419,7 +419,7 @@ def scenario_models(cfg, marches):
 
 
 def robust_solve(cfg, marches, caps, lo, hi, iters=500, lbs=None, S=None, ls_steps=40, min_iters=900):
-    """Match kba.solve_robust's initialization, Frank-Wolfe steps, 40-step golden-section search, and operation order. Cache each model's per-march sum(k*n^alpha) across rally-weight scenarios for speed. S scales coefficients per march/type; absent or unit factors preserve reference results exactly. ls_steps/min_iters support faster slider recalculation only."""
+    """Match allocator.solve_robust's initialization, Frank-Wolfe steps, 40-step golden-section search, and operation order. Cache each model's per-march sum(k*n^alpha) across rally-weight scenarios for speed. S scales coefficients per march/type; absent or unit factors preserve reference results exactly. ls_steps/min_iters support faster slider recalculation only."""
     inv = cfg["inventory"]
     M = len(marches)
     S = S or [{t: 1.0 for t in TYPES} for _ in range(M)]
@@ -430,20 +430,20 @@ def robust_solve(cfg, marches, caps, lo, hi, iters=500, lbs=None, S=None, ls_ste
     W0 = [mm.get("weight", 1.0) for mm in marches]
     if lb_r and any(lb_r):
         starts = []
-        for k in (kba.K_DEF, kba.K_ARC, {"inf": 1.0, "cav": 1.0, "arc": 1.0}):
-            s = kba.lp_max([{t: W0[i] * (k[t] * S[i][t]) for t in TYPES} for i in range(M)], inv_r, cap_r, up, lb_r)
+        for k in (allocator.K_DEF, allocator.K_ARC, {"inf": 1.0, "cav": 1.0, "arc": 1.0}):
+            s = allocator.lp_max([{t: W0[i] * (k[t] * S[i][t]) for t in TYPES} for i in range(M)], inv_r, cap_r, up, lb_r)
             starts.append([{t: lo[i][t] + s[i][t] for t in TYPES} for i in range(M)])
         x = [{t: sum(s[i][t] for s in starts) / len(starts) for t in TYPES} for i in range(M)]
         iters = max(iters, min_iters)
     else:
-        x = kba.solve_single(cfg, marches, W0, {"alpha": 0.5, "k": {"inf": 0.14, "cav": 0.44, "arc": 1.0}}, caps, lo, hi)
+        x = allocator.solve_single(cfg, marches, W0, {"alpha": 0.5, "k": {"inf": 0.14, "cav": 0.44, "arc": 1.0}}, caps, lo, hi)
 
     models, scen = scenario_models(cfg, marches)
     rng = range(M)
     # kS[j][i] = model j coefficient multiplied by march i's stat factor.
     kS = [[{t: key[1 + TYPES.index(t)] * S[i][t] for t in TYPES} for i in rng] for key in models]
 
-    # Use built-in sum() to match kba.D and Python 3.12+ compensated summation exactly.
+    # Use built-in sum() to match allocator.D and Python 3.12+ compensated summation exactly.
     def per_model(y):
         return [[sum([kj[i]["inf"] * (max(r["inf"], 0.0) ** a), kj[i]["cav"] * (max(r["cav"], 0.0) ** a),
                       kj[i]["arc"] * (max(r["arc"], 0.0) ** a)])
@@ -470,7 +470,7 @@ def robust_solve(cfg, marches, caps, lo, hi, iters=500, lbs=None, S=None, ls_ste
                 g, q, kk = grad[i], pj[i], kj[i]
                 for t in TYPES:
                     g[t] += p * W[i] * kk[t] * a * q[t] / d
-        s = kba.lp_max(grad, inv_r, cap_r, up, lb_r)
+        s = allocator.lp_max(grad, inv_r, cap_r, up, lb_r)
         s = [{t: lo[i][t] + s[i][t] for t in TYPES} for i in rng]
         dirn = [{t: s[i][t] - x[i][t] for t in TYPES} for i in rng]
         if sum(grad[i][t] * dirn[i][t] for i in rng for t in TYPES) < 1e-9:
@@ -509,9 +509,9 @@ def build_model(inp, roles, team, alliance):
         marches.append(mm)
     cfg = {
         "inventory": inv,
-        "scenarios": {"base_prob": kba.DEFAULT_CONFIG["scenarios"]["base_prob"],
+        "scenarios": {"base_prob": allocator.BASE_SCENARIO_PROBABILITY,
                       "groups": [g for g in groups.values() if len(g) > 1],
-                      "models": json.loads(json.dumps(kba.DEFAULT_CONFIG["scenarios"]["models"]))},
+                      "models": json.loads(json.dumps(allocator.DEFAULT_DAMAGE_MODELS))},
     }
     notes, want = [], []
     join_min = float(alliance.get("join_min") or 0)
@@ -536,7 +536,7 @@ def build_model(inp, roles, team, alliance):
 def solve(inp, roles, team, alliance, solver=None, S=None, fast=False):
     cfg, marches, capacity, limit, lbs, notes, want = build_model(inp, roles, team, alliance)
     try:
-        lo, hi = kba.bounds(cfg, marches, limit)
+        lo, hi = allocator.bounds(cfg, marches, limit)
     except SystemExit as e:  # The reference allocator reports infeasibility with SystemExit.
         raise InputError(m(f"兵力和容量对不上：{e}", f"Troops and capacity don't fit: {e}", key="Troops and capacity don't fit: {p0}", args={'p0': f'{e}'}))
     if solver is not None:
@@ -547,7 +547,7 @@ def solve(inp, roles, team, alliance, solver=None, S=None, fast=False):
                          ls_steps=int(w.get("line_search", 24)), min_iters=0)
     else:
         x = robust_solve(cfg, marches, limit, lo, hi, lbs=lbs, S=S)
-    plan = kba.round_plan(x, cfg, limit, lo, hi, int(alliance.get("round_to", 100)), lbs)
+    plan = allocator.round_plan(x, cfg, limit, lo, hi, int(alliance.get("round_to", 100)), lbs)
     return plan, {"capacity": capacity, "limit": limit, "lbs": lbs, "lo": lo, "notes": notes, "x": x,
                   "cfg": cfg, "marches": marches, "want": want}
 
@@ -845,7 +845,7 @@ def compute_safe(raw, fast=False):
 
 
 if __name__ == "__main__":
-    # CLI example: python3 engine.py tests/my_account.json
+    # CLI example: python3 engine.py tests/fixtures/sample_profile.json
     with open(sys.argv[1], encoding="utf-8") as f:
         res, _ = compute(json.load(f))
     print(json.dumps(res, ensure_ascii=False, indent=1))

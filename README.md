@@ -61,7 +61,8 @@ The suite contains 76 tests covering allocation, stat conversion, localization, 
 - `calculator/alliance.json`: alliance rules, rally weights, and reference stats.
 - `calculator/heroes.json`: hero metadata and verified skill classifications.
 - `calculator/stats.json`: gear, gem, master, and pet conversion tables.
-- `kingshot_bear_allocator.py` and `bear_config.json`: the V7.3 reference allocator and example configuration.
+- `calculator/allocator.py`: shared allocation solvers and damage scenarios.
+- `calculator/tests/fixtures/`: sample input and frozen allocation baseline for regression tests.
 
 Member records, feedback, databases, credentials, logs, temporary URLs, backups, and machine-specific deployment state are excluded from Git. Source code is publicly readable; administrator access to a running instance remains private.
 
