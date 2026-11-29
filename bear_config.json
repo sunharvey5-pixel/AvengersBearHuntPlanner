@@ -1,14 +1,14 @@
 {
-  "_说明": [
-    "联盟规则（2026-11-28 官员确认）：自开 X0 不限、可满编；参加别人集结的 X1–X6 每队 ≤ 100,000（cap），推荐 90K–100K（min_total）。",
-    "每天练兵后只需改 inventory；或者命令行 --inf/--cav/--arc 临时覆盖。",
-    "min_total 是推荐下限：无英雄队容量（86,000，2026-11-28 实测）不到 90K 时自动按顶满处理；--no-min-total 可看不守推荐时的结果。",
-    "weight = 该队整场的集结权重（普通车头=1）；range = [保守, 乐观]，稳健模式会同时考虑。",
-    "cap = 单人上限；heroes = 带几名 Lv80 英雄（决定容量）。每队盾、骑、弓英雄各最多一名（游戏规则）。",
-    "min / max / lock 可按兵种设定，例如 \"lock\": {\"arc\": 50000} 锁死该队弓兵数；\"off\": true 本次不出这一队。",
-    "ratio + size 只给 --mode ratio 用：模拟游戏按比例保存时依次出兵是否抢兵。",
-    "fixed 给 --mode check 用：检查某个固定数量方案；reference 是对照方案（V7.1）。",
-    "所有伤害相关参数都是模型假设，不是官方公式。"
+  "_description": [
+    "Alliance rules confirmed by an officer on 2026-11-28: own rally X0 may be full; joining marches X1-X6 have a 100,000 cap and a recommended 90,000-100,000 size.",
+    "Update inventory after training, or override counts with --inf/--cav/--arc.",
+    "min_total is recommended: hero-free capacity of 86,000 (checked on 2026-11-28) falls below 90,000, so use its full capacity. --no-min-total shows results without this recommendation.",
+    "weight is the whole-rally multiplier relative to a regular rally leader (=1); range is [conservative, optimistic], both considered in robust mode.",
+    "cap is the per-member limit; heroes counts Lv80 heroes and determines capacity. A march can contain at most one hero of each troop type.",
+    "min / max / lock constrain each troop type; for example, \"lock\": {\"arc\": 50000} fixes 50,000 Archers. \"off\": true disables a march.",
+    "ratio + size apply only to --mode ratio, simulating sequential percentage presets and inventory contention.",
+    "fixed is a fixed-count plan for --mode check; reference is the V7.1 comparison plan.",
+    "All damage-related parameters are model assumptions, not an official formula."
   ],
   "inventory": {
     "inf": 214678,
@@ -17,7 +17,7 @@
   },
   "hero_capacity_lv80": 13470,
   "base_capacity_no_hero": 86000,
-  "no_hero_capacity_note": "实测 2026-11-28，IMG_7666",
+  "no_hero_capacity_note": "Checked in-game on 2026-11-28 (IMG_7666)",
   "title_bonus_capacity": 0,
   "marches": [
     {
@@ -32,7 +32,7 @@
       "min": {
         "inf": 5000
       },
-      "note": "自开 佐伊(盾)+杰贝尔(骑)+马林(弓)",
+      "note": "Own rally: Zoe (Infantry), Jabel (Cavalry), Marlin (Archers)",
       "ratio": {
         "inf": 20.0,
         "cav": 47.6,
@@ -52,7 +52,7 @@
       "min": {
         "inf": 5000
       },
-      "note": "只进WERDAN 琴科(骑)+萨洛(弓)，盾位空",
+      "note": "WERDAN only: Chenko (Cavalry), Saul (Archers); no Infantry hero",
       "ratio": {
         "inf": 5.0,
         "cav": 10.3,
@@ -73,7 +73,7 @@
       "min": {
         "inf": 5000
       },
-      "note": "第二强车/WERDAN替补 妍羽(弓)+小佩拉(骑)+霍华德(盾)",
+      "note": "Second strongest / WERDAN backup: Yeonwoo (Archers), Petra (Cavalry), Howard (Infantry)",
       "ratio": {
         "inf": 11.6,
         "cav": 46.6,
@@ -94,7 +94,7 @@
       "min": {
         "inf": 5000
       },
-      "note": "普通车≤10万 雨音(弓)+法赫德(骑)+蓝盾(盾)",
+      "note": "Regular rally, at most 100,000: Amane (Archers), Fahd (Cavalry), rare Infantry hero",
       "ratio": {
         "inf": 43.9,
         "cav": 36.9,
@@ -115,7 +115,7 @@
       "min": {
         "inf": 5000
       },
-      "note": "普通车≤10万 阿玛迪斯(盾)+传说骑(骑)+史诗弓(弓)",
+      "note": "Regular rally, at most 100,000: Amadeus (Infantry), legendary Cavalry hero, epic Archer hero",
       "ratio": {
         "inf": 43.7,
         "cav": 37.1,
@@ -132,7 +132,7 @@
       "min": {
         "inf": 5000
       },
-      "note": "无英雄",
+      "note": "No heroes",
       "ratio": {
         "inf": 58.4,
         "cav": 28.0,
@@ -149,7 +149,7 @@
       "min": {
         "inf": 5000
       },
-      "note": "无英雄",
+      "note": "No heroes",
       "ratio": {
         "inf": 58.5,
         "cav": 27.9,

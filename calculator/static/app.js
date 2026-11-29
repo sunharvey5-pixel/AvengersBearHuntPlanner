@@ -1,7 +1,7 @@
 "use strict";
-// 成员页面。成员设备上不存任何数据（不用 localStorage / cookie）；填的内容只在这个页面开着时留在内存里，
-// 点「生成分兵方案」后发给管理员电脑上的服务器保存。试算（拖动轴松手后的重算）走 /api/whatif，不保存。
-// 三个标签页：填写资料 → 分兵方案（推荐方案，照着派兵或复制）→ 试算（伤害曲线 + 拖动轴）。切换标签页不丢任何输入。
+// Member inputs live only in page memory; this interface uses no localStorage or cookies.
+// Generate plan submits a saved calculation; /api/whatif performs unsaved slider replanning.
+// Profile, Plan, and What-if tabs preserve all inputs when switching views.
 (() => {
   const TYPES = ["inf", "cav", "arc"];
   const CIRCLED = ["", "①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧"];
@@ -199,30 +199,30 @@
   T.en.language = "Language";
   let lang = I18N.detect(navigator.languages || [navigator.language]);
   let meta = null;
-  // 填写页（只在内存里）
+  // Profile state, held in memory only.
   let owned = {};                                   // id -> { s1: "", cap: "" }
   let x0 = { inf: "auto", cav: "auto", arc: "auto" };
   let statsIn = emptyStats();
   const numberLocales = {};  // Remember the input language across UI language changes.
-  const gearLinked = { inf: true, cav: true, arc: true };   // 鞋子还没单独改过：跟着头盔
-  const s1Missing = new Set();                      // 上次校验时没选首技能等级的英雄
+  const gearLinked = { inf: true, cav: true, arc: true };   // Boots follow the helmet until edited independently.
+  const s1Missing = new Set();                      // Heroes missing a first-skill level at the last validation.
   let errList = [];                                 // [{ id, text }]
   let errSeq = 0, srvErr = "", x0Msg = null;
   let srvErrSource = null, errMsgSource = null, fbNotice = null;
-  let dirty = false;                                // 生成方案后又改过资料
+  let dirty = false;                                // Inputs changed after generating the plan.
   let tab = "form";
-  // 方案和试算
+  // Recommended plan and What-if state.
   let base = null;         // { payload, result, d0, sv, A }
-  let saveInfo = null;     // 服务器回的保存状态
-  let exact = null;        // 最近一次服务器方案 { result, sv, inv, eff, A }（没试算时就是推荐方案）
-  let cur = null;          // 现在拖动轴的值 { sv, inv, eff }
+  let saveInfo = null;     // Save status returned by the server.
+  let exact = null;        // Latest server plan { result, sv, inv, eff, A }; the recommendation until What-if replanning.
+  let cur = null;          // Current slider values { sv, inv, eff }.
   let mode = "base";       // base | estimate | pending | exact | error
   let errMsg = "";
   let seq = 0, timer = null, ctrl = null, lastPlan = null, estMemo = null;
-  const cache = new Map();  // sv JSON -> 服务器结果（拖回去过的位置不用再算）
+  const cache = new Map();  // Slider JSON -> server result; reuse previously calculated positions.
   const openRows = new Set(), wiRows = new Set();
   let wiBuilt = false, sliders = [];
-  // 伤害曲线
+  // Damage curves.
   let cvY = null, cvState = null, cvTimer = 0, cvLast = 0, cvHoverPx = null;
   const cvCache = new Map();
   const cvRO = typeof ResizeObserver === "function" ? new ResizeObserver(() => scheduleCurve()) : null;
@@ -277,7 +277,7 @@
     return s;
   }
 
-  // 一个字段：标签在上、控件、可选的说明
+  // Field builder: label above control, with optional help.
   function fld(id, label, control, hint, cls) {
     control.id = id;
     const kids = [el("label", { for: id }, label), control];
@@ -289,7 +289,7 @@
     return el("div", { class: "fld" + (cls ? " " + cls : ""), "data-f": id }, kids);
   }
 
-  // ---------- 静态文字、语言
+  // ---------- Static copy and language
   function applyLang() {
     document.documentElement.lang = lang;
     document.title = t("title");
@@ -298,6 +298,7 @@
     const lb = $("#languageSelect");
     lb.value = lang;
     lb.setAttribute("aria-label", t("language"));
+    $("#base").placeholder = fmt(86000);   // Format example numbers for the selected locale too.
     updatePinToggle();
     const bulk = $("#bulkS1"), bulkLevel = bulk.value;
     bulk.textContent = "";
@@ -337,7 +338,7 @@
     sel.value = Math.min(Number(keep) || 6, meta.max_marches);
   }
 
-  // ---------- 标签页
+  // ---------- Tabs
   const TABS = ["form", "plan", "whatif"];
 
   function updateTabs() {
@@ -388,7 +389,7 @@
     });
   }
 
-  // ---------- 英雄
+  // ---------- Heroes
   function renderHeroes() {
     const box = $("#heroGroups");
     box.textContent = "";
@@ -406,7 +407,7 @@
   function heroCard(h) {
     const on = !!owned[h.id];
     const card = el("div", { class: "hero" + (on ? " on" : ""), "data-id": h.id });
-    // 整张卡片是一个开关按钮（按钮铺满卡片，下面的头像和名字只是显示）；首技能等级的下拉框浮在按钮上面
+    // The full card is a toggle button; the first-skill selector sits above it.
     card.append(el("button", { type: "button", class: "pick", "aria-pressed": String(on), onclick: () => toggleHero(h.id) },
       el("span", { class: "vh", text: hname(h) })));
     card.append(el("span", { class: "av", "aria-hidden": "true" },
@@ -491,7 +492,7 @@
     button.setAttribute("aria-pressed", String(visible));
   }
 
-  // 取消英雄后：自开队选择（选了这名英雄的改回自动）、容量列表、首技能校验都跟着更新
+  // Deselecting a hero updates own-rally choices, capacities, and first-skill validation.
   function afterHeroChange() {
     x0Msg = null;
     for (const ty of TYPES) {
@@ -504,7 +505,7 @@
     }
     renderHeroCount();
     renderCaps();
-    renderX0($("#self_rally").checked);   // 只有自开队英雄的选项和拥有的英雄有关
+    renderX0($("#self_rally").checked);   // Only own-rally hero options depend on the owned-hero selection.
     updateAdvNote();
     renderS1Error();
     renderErrSum();
@@ -547,11 +548,11 @@
     }
   }
 
-  // ---------- 自开队与属性（选填，默认收起）
+  // ---------- Own-rally heroes and stats (optional, collapsed initially)
   function emptyStats() {
     const s = { gear: {}, excl: {}, lord: {}, gems: {}, set: "", master: "", hunt: "", gaze: "" };
     for (const ty of TYPES) {
-      s.gear[ty] = [{ rarity: "", plus: "", mastery: "" }, { rarity: "", plus: "", mastery: "" }];   // 头盔、鞋子
+      s.gear[ty] = [{ rarity: "", plus: "", mastery: "" }, { rarity: "", plus: "", mastery: "" }];   // Helmet and boots.
       s.excl[ty] = "";
       s.lord[ty] = "";
       s.gems[ty] = ["", "", "", "", "", ""];
@@ -586,7 +587,7 @@
   function renderX0(self) {
     const box = $("#x0Block");
     box.textContent = "";
-    if (!self) return;   // 没自己开车：自开队英雄用不上，整块不显示（选择留着）
+    if (!self) return;   // Hide inactive own-rally controls while retaining their selections.
     box.append(el("h3", { class: "subtitle", text: t("s_x0") }), el("p", { class: "help", text: t("x0_hint") }));
     const grid = el("div", { class: "grid three" });
     for (const type of TYPES) {
@@ -620,8 +621,8 @@
     const grid = el("div", { class: "grid four" });
     const touch = (k) => (v, node) => { statsIn[k] = v; numberLocales[k] = lang; fixError(node.id); updateAdvNote(); markDirty(); };
     if (self) {
-      grid.append(fld("st_set", t("st_set"), textInput(statsIn.set, touch("set"), { placeholder: t("eg", { v: "4.5" }) }), t("st_set_hint")));
-      grid.append(fld("st_master", t("st_master"), textInput(statsIn.master, touch("master"), { placeholder: t("eg", { v: "8.1" }) }), t("st_master_hint")));
+      grid.append(fld("st_set", t("st_set"), textInput(statsIn.set, touch("set"), { placeholder: t("eg", { v: pct(4.5) }) }), t("st_set_hint")));
+      grid.append(fld("st_master", t("st_master"), textInput(statsIn.master, touch("master"), { placeholder: t("eg", { v: pct(8.1) }) }), t("st_master_hint")));
     }
     grid.append(fld("st_hunt", t("st_hunt"), select(lvOpts(ms.hunt_pct), statsIn.hunt, (v, n) => touch("hunt")(v, n)), t("st_hunt_hint")));
     if (self) grid.append(fld("st_gaze", t("st_gaze"), select(lvOpts(ms.gaze_pct), statsIn.gaze, (v, n) => touch("gaze")(v, n)), t("st_gaze_hint")));
@@ -632,7 +633,7 @@
   function statCol(ty, ms) {
     const col = el("section", { class: "statcol", "aria-labelledby": "sc-" + ty });
     col.append(el("h4", { class: "sctitle", id: "sc-" + ty }, el("span", { class: "tmark " + ty, "aria-hidden": "true" }), t("st_col", { type: t(ty) })));
-    // 英雄装备：头盔、鞋子各一行（品质、强化、精通）
+    // One row per gear piece: rarity, enhancement, and mastery.
     const gear = el("div", { class: "gear", role: "group", "aria-labelledby": "gl-" + ty, id: "gear_" + ty });
     gear.append(el("div", { class: "gearlabel", id: "gl-" + ty, text: t("st_gear") }));
     gear.append(el("div", { class: "gearhead", "aria-hidden": "true" },
@@ -649,7 +650,7 @@
       };
       const edited = () => {
         if (k === 1) gearLinked[ty] = false;
-        else if (gearLinked[ty]) {   // 鞋子还没单独改过：跟着头盔
+        else if (gearLinked[ty]) {   // Boots follow the helmet until edited independently.
           Object.assign(statsIn.gear[ty][1], g);
           const b = ctl[1];
           if (b) { b.rar.value = g.rarity; b.plus.value = g.plus; b.mast.value = g.mastery; b.sync(); }
@@ -686,7 +687,7 @@
         const arr = statsIn.gems[ty];
         const others = arr.filter((_, j) => j !== k);
         arr[k] = val;
-        if (val !== "" && others.every((x) => x === "")) {  // 第一颗选好，其余自动填成一样
+        if (val !== "" && others.every((x) => x === "")) {  // Selecting the first gem fills the others only when all are empty.
           arr.forEach((_, j) => { arr[j] = val; gemSel[j].value = val; });
         }
         updateAdvNote();
@@ -699,12 +700,12 @@
     return col;
   }
 
-  // "34+34" → 68；空 → ""；不是数字 → NaN
+  // "34+34" -> 68; empty -> ""; invalid -> NaN.
   function sumText(v, code = lang) {
     return NI.sum(v, code);
   }
 
-  // ---------- 校验错误：显示在字段旁边，底部有可以点的清单，填的内容都留着
+  // ---------- Field errors and linked summary; preserve all inputs
   function descAdd(ctl, id) {
     const ids = (ctl.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
     if (!ids.includes(id)) ids.push(id);
@@ -715,7 +716,7 @@
     if (ids.length) ctl.setAttribute("aria-describedby", ids.join(" ")); else ctl.removeAttribute("aria-describedby");
   }
 
-  // holder：错误文字放在哪个元素里（默认是控件所在的字段）
+  // holder is the error-message container, defaulting to the control's field.
   function addErr(id, msg, sumText_, holder) {
     const ctl = byId(id);
     errList.push({ id, text: sumText_ || msg, msg });
@@ -746,7 +747,7 @@
     document.querySelectorAll("select.s1").forEach((s) => { s.removeAttribute("aria-invalid"); descRemove(s, "heroes-err"); });
   }
 
-  // 改了出错的字段：这一处的错误马上消掉
+  // Clear a field's existing error as soon as it is edited.
   function fixError(id) {
     if (!errList.some((e) => e.id === id)) return;
     errList = errList.filter((e) => e.id !== id);
@@ -773,7 +774,7 @@
     p.textContent = miss.length ? t("e_s1", { n: miss.length, names: listJoin(miss.map(hname)) }) : "";
   }
 
-  // 换语言、或者界面重画后：已经提示的错误换成新语言再显示一遍（不移动焦点，也不冒出新的错误）
+  // Refresh existing errors after language/render changes without moving focus or adding new errors.
   function relabelErrors() {
     if (!errList.length || srvErr) return;
     const keep = new Set(errList.map((e) => e.id));
@@ -824,7 +825,7 @@
       st.append(el("span", { text: t("sb_err", { n }) + " " }),
         el("button", { type: "button", class: "linkbtn", text: t("sb_goto"), onclick: () => { const b = $("#errSum"); b.scrollIntoView({ block: "center", behavior: "smooth" }); b.focus({ preventScroll: true }); } }));
     } else if (srvErr) {
-      st.textContent = srvErr;   // 服务器那边的问题（太频繁、连不上）：没有要改的字段，直接说原因
+      st.textContent = srvErr;   // Server/network failures have no field to fix; show their reason directly.
     } else if (dirty && base) {
       st.textContent = t("sb_dirty");
     }
@@ -839,8 +840,8 @@
     if (pd) pd.hidden = false;
   }
 
-  // ---------- 收集、校验、提交
-  // focus = true：有错时把焦点移到第一处
+  // ---------- Collect, validate, and submit
+  // focus=true moves focus to the first invalid field.
   function collect(focus) {
     clearErrs();
     const name = $("#name").value.trim();
@@ -860,10 +861,10 @@
     if (!anyTroop && !badTroop) addErr("inv_inf", t("e_troops"), t("troops_legend") + colon() + t("e_troops"), $("#troopSet"));
     const baseCap = digits($("#base").value);
     if (!baseCap) addErr("base", t("e_base"), t("base") + colon() + t("e_req"));
-    else if (!/^\d+$/.test(baseCap)) addErr("base", t("e_int", { v: "86,000" }), t("base") + colon() + t("e_int", { v: "86,000" }));
+    else if (!/^\d+$/.test(baseCap)) addErr("base", t("e_int", { v: fmt(86000) }), t("base") + colon() + t("e_int", { v: fmt(86000) }));
     const heroes = {};
     const mine = meta.heroes.filter((h) => owned[h.id]);
-    for (const h of mine) {   // 先看首技能等级（卡片在前），再看容量（在后面的折叠区里），错误清单按页面顺序
+    for (const h of mine) {   // Validate skill selectors before collapsed capacities to match page order.
       if (!h.can_lead || owned[h.id].s1) continue;
       s1Missing.add(h.id);
       errList.push({ id: "s1_" + h.id, text: t("e_s1_item", { hero: hname(h) }), msg: "" });
@@ -906,14 +907,14 @@
         const chk = (key, v, max) => {
           if (v === "" || (/^\d+$/.test(v) && Number(v) <= max)) return;
           ok = false;
-          if (!self) return;   // 没自己开车时这一栏是隐藏的：不报错，也不发给服务器
+          if (!self) return;   // Hidden own-rally fields are neither validated nor submitted.
           const id = "g_" + ty + "_" + k + "_" + key;
           const label = t(ty) + " " + part + " " + (key === "p" ? t("st_plus") : t("st_mastery"));
           addErr(id, label + colon() + t("e_range", { min: 0, max }), null, byId("gear_" + ty));
         };
         if (enh(g)) chk("p", g.plus, ms.gear_max_plus);
         if (g.rarity === "legend") chk("m", g.mastery, ms.gear_max_mastery);
-        // 只发这件装备用得上的数：史诗没有精通，「没有」两样都没有（填过的值留在页面里，换回传说还在）
+        // Submit only applicable gear fields; keep inactive values in memory for later rarity changes.
         return ok ? { rarity: g.rarity, plus: enh(g) ? g.plus : "", mastery: g.rarity === "legend" ? g.mastery : "" } : null;
       });
       out.gear[ty] = pieces.every((p) => p === null) ? null : pieces;
@@ -953,7 +954,7 @@
     try {
       const r = await fetch("/api/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       let data = {};
-      try { data = await r.json(); } catch (e) { /* 非 JSON 回应 */ }
+      try { data = await r.json(); } catch (e) { /* Non-JSON response. */ }
       if (!r.ok) { serverError(data.error || labelMessage("e_server")); return; }
       saveInfo = { saved: !!data.saved, pinSet: !!data.pin_set, msg: data.save_msg || null };
       setBase(body, data.result);
@@ -977,10 +978,10 @@
     const box = $("#errSum");
     box.setAttribute("role", "alert");
     box.scrollIntoView({ block: "center", behavior: "smooth" });
-    box.focus({ preventScroll: true });   // 生成按钮计算时是禁用的，焦点会丢；出错时放到错误清单上
+    box.focus({ preventScroll: true });   // The disabled submit button loses focus; move it to the error summary on failure.
   }
 
-  // ---------- 方案（推荐方案）
+  // ---------- Recommended plan
   const planOf = (res) => res.marches.map((x) => TYPES.map((ty) => x.troops[ty]));
 
   function setBase(body, result) {
@@ -1006,16 +1007,16 @@
     $("#view-whatif").textContent = "";
   }
 
-  // 要突出的一队：去最强车的那队；没有最强车资格时，去第二强车的那队（队名文字本身写着去哪，突出只是辅助）
+  // Highlight the strongest accessible rally; destination text also identifies it.
   function strongestIndex(res) {
     const i = res.marches.findIndex((x) => x.role === "top");
     return i >= 0 ? i : res.marches.findIndex((x) => x.role === "second");
   }
 
-  // "普通车（早加入）" → ["普通车", "（早加入）"]：手机上括号部分单独一行，不在字中间断开
+  // Split a parenthetical suffix onto its own mobile line rather than wrapping within words.
   function roleParts(x) {
     const label = L(x.role_label) + (x.leaders ? paren(x.leaders) : "");
-    const m = label.match(/^(.*?)(\s*[（(].*)$/);   // 英文括号前的空格留在第二段里
+    const m = label.match(/^(.*?)(\s*[（(].*)$/);   // Keep the preceding English space with the suffix.
     return m && m[1] ? [m[1], m[2]] : [label, ""];
   }
 
@@ -1039,7 +1040,7 @@
       el("div", { class: "ph-actions" }, copyBtn,
         el("button", { type: "button", class: "btn", id: "editBtn", text: t("edit"), onclick: () => setTab("form", true) }))));
     v.append(copyMsg);
-    // 只提示需要成员处理的提交问题或新设口令。
+    // Show actionable save failures or a newly configured save code only.
     if (saveInfo && !saveInfo.saved) v.append(el("p", { class: "callout warn", text: L(saveInfo.msg) || t("e_server") }));
     else if (saveInfo && saveInfo.pinSet) v.append(el("p", { class: "saveline", text: t("saved_pin") }));
     v.append(el("p", { class: "callout", id: "planDirty", hidden: !dirty },
@@ -1070,10 +1071,10 @@
     v.append(el("p", { class: "towhatif" }, el("button", { type: "button", class: "btn", text: t("to_whatif"), onclick: () => setTab("whatif", true) })));
   }
 
-  // 每队一行：去向、盾骑弓兵数（右对齐、等宽数字）、合计；点队名展开英雄、容量和游戏里的百分比
+  // One row per march; expand the destination for heroes, capacity, and in-game percentages.
   function marchTable(res, ref, pre, open) {
     const top = strongestIndex(res);
-    // 手机上表格改成两行一队的网格布局，读屏软件可能因此丢掉表格结构，所以把表格角色写明
+    // Explicit table roles preserve screen-reader structure when mobile CSS changes display layout.
     const tbl = el("table", { class: "mtable" + (ref ? " withdelta" : ""), role: "table" });
     tbl.append(el("thead", { role: "rowgroup" }, el("tr", { role: "row" },
       el("th", { scope: "col", role: "columnheader", class: "c-march", text: t("col_march") }),
@@ -1157,7 +1158,7 @@
     }
     for (const x of res.marches) {
       const hs = x.heroes.map((h) => hname(h) + (h.lead ? "*" : "")).join("+") || t("no_heroes");
-      const leaders = x.leaders ? paren(x.leaders) : "";   // 和页面一致：中文全角括号，其他语言括号前留空格
+      const leaders = x.leaders ? paren(x.leaders) : "";   // Match the page's locale-specific parentheses and spacing.
       lines.push(x.name + " " + L(x.role_label) + leaders + colon() + hs + " | " +
         t("inf") + " " + fmt(x.troops.inf) + " " + t("cav") + " " + fmt(x.troops.cav) + " " + t("arc") + " " + fmt(x.troops.arc) +
         " = " + fmt(x.total));
@@ -1184,14 +1185,14 @@
     btn._t = setTimeout(() => { msg.textContent = ""; btn.classList.remove("done"); }, 4000);
   }
 
-  // ---------- 试算：状态
+  // ---------- What-if state
   function initialSv(result) {
     const s = result.sim, sv = {};
     for (const ty of TYPES) {
       sv["inv_" + ty] = 0;
       sv["gems_" + ty] = 0;
       sv["lord_" + ty] = 0;
-      sv["plus_" + ty] = 0;      // 头盔、鞋子一起加减的强化等级
+      sv["plus_" + ty] = 0;      // Shared enhancement adjustment for helmet and boots.
       sv["excl_" + ty] = s.eff.excl[ty] === null ? -1 : s.eff.excl[ty];
     }
     sv.master = 0;
@@ -1202,7 +1203,7 @@
 
   const clampPlus = (v) => Math.min(meta.stats.gear_max_plus, Math.max(0, v));
 
-  // 拖动轴的值 → 兵力和属性
+  // Slider values -> inventory and effective stats.
   function derive(sv) {
     const s = base.result.sim;
     const inv = {}, eff = clone(s.eff);
@@ -1235,10 +1236,10 @@
     return out;
   }
 
-  // 估算从哪份服务器方案出发：最近一次服务器方案（推荐方案或松手后重算的）
+  // Use the latest server plan as the estimation anchor.
   const anchorNow = () => (exact && exact.A) || base.A;
 
-  // 现在的自开队系数 S（每队一行）和狩猎本能系数 P。属性没动时直接用服务器的数
+  // Current per-march S and Hunting Instinct P; reuse server factors when stats are unchanged.
   function curSP() {
     const s0 = base.result.sim;
     if (mode === "exact" && exact.result !== base.result) return { Sm: exact.result.sim.S, P: exact.result.sim.P, key: "x" + exact.A.id };
@@ -1248,7 +1249,7 @@
     return { Sm: BM.sMatrix(s0, st.S), P: st.P, key: JSON.stringify([TYPES.map((ty) => st.S[ty].toFixed(10)), st.P.toFixed(10)]) };
   }
 
-  // 现在这组拖动值的伤害（推荐方案 = 1）。同一组值只算一次
+  // Cache damage for the current slider state (recommended plan = 1).
   function currentEstimate() {
     const A = anchorNow();
     const sp = curSP();
@@ -1301,7 +1302,7 @@
     const my = ++seq;
     const sv = clone(cur.sv);
     const body = clone(base.payload);
-    if (body.player) delete body.player.pin;      // 试算不保存，口令用不上
+    if (body.player) delete body.player.pin;      // Unsaved What-if requests do not need a save code.
     body.inventory = { inf: String(cur.inv.inf), cav: String(cur.inv.cav), arc: String(cur.inv.arc) };
     body.stats = effPayload(cur.eff);
     if (ctrl) ctrl.abort();
@@ -1312,7 +1313,7 @@
     try {
       const r = await fetch("/api/whatif", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctrl.signal });
       let data = {};
-      try { data = await r.json(); } catch (e) { /* 非 JSON 回应 */ }
+      try { data = await r.json(); } catch (e) { /* Non-JSON response. */ }
       if (my !== seq) return;
       if (!r.ok) { mode = "error"; errMsgSource = data.error || labelMessage("e_server"); errMsg = L(errMsgSource); renderReadout(); renderWhatifPlan(); return; }
       cache.set(JSON.stringify(sv), data.result);
@@ -1328,8 +1329,8 @@
     }
   }
 
-  // ---------- 试算：界面
-  const invRoom = (inv0) => Math.max(100000, Math.ceil(inv0 * 0.6 / 1000) * 1000);  // 兵力轴最多能往上拖多少
+  // ---------- What-if interface
+  const invRoom = (inv0) => Math.max(100000, Math.ceil(inv0 * 0.6 / 1000) * 1000);  // Maximum upward range of each troop-count slider.
 
   function plusText(gear, d) {
     const vals = gear.filter(enh).map((p) => "+" + clampPlus((p.plus || 0) + d));
@@ -1438,7 +1439,7 @@
         el("span", { class: "rbig", id: "rbig" }),
         el("span", { class: "rsub", id: "rsub" })),
       el("p", { class: "rstatus", id: "rstatus", role: "status" }),
-      // 已经是推荐方案时只标成不可用（aria-disabled），不真的禁用：键盘按完它焦点还留在这里
+      // Use aria-disabled at the recommendation so keyboard focus remains on the reset control.
       el("button", { type: "button", class: "btn small", id: "wiReset", text: t("reset"),
         onclick: (e) => { if (e.currentTarget.getAttribute("aria-disabled") !== "true") resetSliders(); } })));
     const sl = el("div", { class: "wisliders" });
@@ -1532,10 +1533,10 @@
     const res = exact.result, sv = clone(exact.sv);
     btn.addEventListener("click", () => copyPlan(btn, msg, res, sv));
     box.append(el("div", { class: "wiactions" }, btn, el("button", { type: "button", class: "btn", text: t("reset"),
-      onclick: () => { resetSliders(); byId("wiReset").focus({ preventScroll: true }); } })), msg);   // 这个按钮恢复后就没了：焦点放到读数条的同名按钮
+      onclick: () => { resetSliders(); byId("wiReset").focus({ preventScroll: true }); } })), msg);   // This reset button disappears; restore focus to the persistent readout reset control.
   }
 
-  // ---------- 伤害曲线（公式画成曲线：只改一种兵的总数、其余不变，每个点都重新分兵后的伤害指数）
+  // ---------- Damage curves: replan each point while varying one troop type
   const SVGNS = "http://www.w3.org/2000/svg";
   function svgEl(tag, attrs, text) {
     const e = document.createElementNS(SVGNS, tag);
@@ -1566,15 +1567,15 @@
     return c;
   }
 
-  // 拖动时曲线最多每 120 毫秒重画一次（每条线要重新分兵几十次）；读数每次都马上更新。
-  // 不用 requestAnimationFrame：页面在后台或不可见时它不触发，曲线会停在旧的样子
+  // Redraw at most every 120 ms during dragging; update readouts immediately.
+  // Avoid requestAnimationFrame, which can leave curves stale in hidden/background views.
   function scheduleCurve(now) {
     if (cvTimer) return;
     const wait = now ? 0 : Math.max(0, 120 - (Date.now() - cvLast));
     cvTimer = setTimeout(renderCurve, wait);
   }
 
-  // 一条线（带缓存）：只和锚点、另外两种兵的数量、属性有关，和这种兵自己现在的数量无关
+  // A cached curve depends on the anchor, other troop counts, and stats, not its own current count.
   function curveLine(A, inv, sp, ty, xs) {
     const others = TYPES.filter((o) => o !== ty).map((o) => inv[o]).join(",");
     const key = A.id + "|" + ty + "|" + others + "|" + sp.key + "|" + xs.length + "|" + xs[xs.length - 1];
@@ -1607,7 +1608,7 @@
     return { ev, changed, xmax, XM, inv0, lines, ghosts, now: 100 * ev.r };
   }
 
-  // 按「是否按推荐下限分兵」把线切成几段：规则切换的地方断开
+  // Break curves at transitions where the recommended march minimum becomes feasible.
   function segments(L) {
     const out = [];
     let seg = [];
@@ -1641,7 +1642,7 @@
     if (W < 160) return;
     const H = W < 520 ? 220 : 270;
     const d = curveData();
-    // 纵轴范围只扩不缩：拖动时坐标不跳，曲线的移动看得出来
+    // Expand but do not shrink the y-axis during dragging to keep movements readable.
     let lo = Math.min(100, d.now), hi = Math.max(100, d.now);
     for (const set of [d.lines, d.ghosts]) for (const ty in set) for (const y of set[ty].ys) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
     let y0 = Math.max(0, Math.floor((lo - 2) / 10) * 10), y1 = Math.ceil((hi + 2) / 10) * 10;
@@ -1680,7 +1681,7 @@
     const hit = svgEl("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, class: "cv-hit" });
     hit.addEventListener("pointermove", onCurveHover);
     hit.addEventListener("pointerdown", onCurveHover);
-    // 手机上手指抬起后读数留着，点曲线外面才收起（见下面 document 的 pointerdown）
+    // Keep mobile readouts after finger release; dismiss on an outside pointerdown.
     hit.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") hideCurveHover(); });
     svg.append(hit);
     const old = plot.querySelector("svg");
@@ -1701,7 +1702,7 @@
     if (cvHoverPx !== null) showCurveHover(cvHoverPx);
   }
 
-  // 再多练 1 万兵，每种兵各能加多少伤害（重新分兵后）
+  // Marginal damage from training 10,000 more troops of each type, with replanning.
   function renderMarginal(d) {
     const gain = {};
     for (const ty of TYPES) {
@@ -1758,7 +1759,7 @@
     if (tip) tip.hidden = true;
   }
 
-  // 数值表（读屏、或者想看具体数时用）：整数兵数处重新分兵算
+  // Numeric curve table for screen readers and exact values; replan integer troop counts.
   function renderCurveTable() {
     const card = byId("curveCard");
     if (!card || !cvState) return;
@@ -1778,7 +1779,7 @@
         TYPES.map((ty) => el("td", { class: "num", text: x <= d.xmax[ty] ? vals[ty][k].toFixed(1) : "—" })))))));
   }
 
-  // ---------- 意见栏（发给管理员电脑上的服务器保存；这台设备上不存）
+  // ---------- Feedback submissions
   function fillFeedback() {
     const sel = $("#fbKind");
     const keep = sel.value || "idea";
@@ -1811,7 +1812,7 @@
       const r = await fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: $("#fbName").value.trim(), kind: $("#fbKind").value, text, lang }) });
       let data = {};
-      try { data = await r.json(); } catch (e) { /* 非 JSON 回应 */ }
+      try { data = await r.json(); } catch (e) { /* Non-JSON response. */ }
       if (!r.ok) { fbMessage(data.error || labelMessage("e_server"), false); return; }
       $("#fbText").value = "";
       updateFbCount();
@@ -1821,11 +1822,11 @@
     } finally {
       btn.disabled = false;
       btn.textContent = t("fb_send");
-      if (!document.activeElement || document.activeElement === document.body) btn.focus();   // 提交时按钮禁用过，焦点放回来
+      if (!document.activeElement || document.activeElement === document.body) btn.focus();   // Restore focus after the feedback submit button was disabled.
     }
   }
 
-  // ---------- 启动
+  // ---------- Startup
   function prettify(input) {
     input.addEventListener("blur", () => { const d = digits(input.value); if (/^\d+$/.test(d)) input.value = fmt(d); });
   }
@@ -1838,7 +1839,7 @@
       const r = await fetch("/api/meta");
       meta = await r.json();
     } catch (e) { serverError(labelMessage("e_network")); return; }
-    meta.heroes.forEach((h) => { owned[h.id] = { s1: "", cap: "" }; });  // 默认全选（和以前一样）
+    meta.heroes.forEach((h) => { owned[h.id] = { s1: "", cap: "" }; });  // Start with all heroes selected.
     applyLang();
     ["#inv_inf", "#inv_cav", "#inv_arc", "#base"].forEach((s) => prettify($(s)));
     $("#allHeroes").addEventListener("click", () => setAll(true));
@@ -1848,7 +1849,7 @@
     $("#pinToggle").addEventListener("click", () => { $("#pin").type = $("#pin").type === "password" ? "text" : "password"; updatePinToggle(); });
     $("#self_rally").addEventListener("change", () => { renderAdvanced(); relabelErrors(); });
     $("#form").addEventListener("submit", submit);
-    // 改了字段：这一处的错误消掉；已有方案时标出「改过了」
+    // Clear edited-field errors and mark an existing plan as outdated.
     $("#form").addEventListener("input", (e) => {
       const id = e.target.id;
       if (id === "bulkS1") return;

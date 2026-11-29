@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""服务器的端到端测试：起一个临时服务器（数据放临时文件夹），走一遍 计算 → 试算 → 管理页。"""
+"""Server end-to-end tests using a temporary data directory: calculate, simulate, and inspect administrator data."""
 import concurrent.futures
 import csv
 import io
@@ -47,7 +47,7 @@ class TestServer(unittest.TestCase):
         cls.tmp.cleanup()
 
     def setUp(self):
-        server.FRATE = server.RateLimiter(6, 600)  # 每个测试单独算意见、计算的频率限制
+        server.FRATE = server.RateLimiter(6, 600)  # Give each test independent feedback/calculation rate limits.
         server.RATE = server.RateLimiter(server.RATE_MAX, server.RATE_WINDOW)
         server.PIN_FAILS.clear()
 
@@ -63,7 +63,7 @@ class TestServer(unittest.TestCase):
             return e.code, json.loads(e.read())
 
     def small(self, name, gid, pin=None):
-        """计算快一点的请求（3 队）。"""
+        """Use a smaller three-march request for speed."""
         raw = json.loads(json.dumps(self.raw))
         raw["marches"] = 3
         raw["player"] = {"name": name, "gid": gid}
@@ -132,7 +132,12 @@ class TestServer(unittest.TestCase):
 
         st, csv_bytes = self.call("/api/admin/export.csv", admin=True)
         text = csv_bytes.decode("utf-8-sig")
-        self.assertIn("自开系数弓", text.splitlines()[0])
+        self.assertIn("Own-rally factor Archers", text.splitlines()[0])
+        exported = list(csv.reader(io.StringIO(text)))
+        self.assertTrue(all(label.isascii() for label in exported[0]))
+        self.assertIn("Your own rally", exported[1][-7])
+        self.assertIn("Zoe", exported[1][-7])
+        self.assertNotIn("自己开车", exported[1][-7])
         self.assertIn("4 4 4 4 4 4", text)
 
         con = sqlite3.connect(server.DB_PATH)
@@ -141,7 +146,7 @@ class TestServer(unittest.TestCase):
         con.close()
         self.assertEqual(rows[0][:2], ("X0", "自己开车"))
         self.assertTrue(all(r[2] == r[3] for r in rows))
-        self.assertNotIn("sim", stored)  # 拖动轴的模型数据不存
+        self.assertNotIn("sim", stored)  # Browser simulation data is not persisted.
 
         st, out = self.call("/api/admin/delete", {"id": mb["id"], "whole_member": True}, admin=True)
         self.assertEqual(out["deleted"], 1)
@@ -206,7 +211,7 @@ class TestServer(unittest.TestCase):
             self.call("/api/admin/feedback", {"id": i, "action": "delete"}, admin=True)
 
     def test_json_only(self):
-        """别的网站用普通表单跨站提交（不是 JSON）会被挡住。"""
+        """Reject non-JSON cross-site form submissions."""
         for path in ("/api/feedback", "/api/plan", "/api/whatif"):
             st, out = self.call(path, {"text": "跨站提交"}, ctype="text/plain")
             self.assertEqual(st, 415, path)
@@ -219,15 +224,15 @@ class TestServer(unittest.TestCase):
 
 
 class TestServerAudit(TestServer):
-    """审计问题 4、5、7。继承上面的临时服务器；只跑这里新加的测试。"""
+    """Regression coverage for audit issues 4, 5, and 7, reusing the temporary-server fixture."""
 
-    def test_flow(self):  # 不重复跑上面的测试
+    def test_flow(self):  # Do not rerun inherited test cases.
         pass
 
     test_feedback = test_feedback_validation = test_feedback_rate_limit = test_json_only = test_flow
 
     def test_robust_requests(self):
-        """请求体不是 JSON 对象（null、数组、数字、字符串）时回 400 和错误说明，不能直接断开（问题 7）。"""
+        """Non-object JSON bodies must return a clear 400 response rather than disconnecting (audit issue 7)."""
         for path, admin in (("/api/plan", False), ("/api/whatif", False), ("/api/feedback", False),
                             ("/api/admin/delete", True), ("/api/admin/feedback", True), ("/api/admin/pin", True)):
             for body in (b"null", b"[1, 2]", b"7", b'"x"'):
@@ -236,7 +241,7 @@ class TestServerAudit(TestServer):
                 self.assertIn("zh", out["error"])
 
     def test_spreadsheet_formula(self):
-        """游戏名填 =1+1，导出的 CSV 里要按纯文本（前面加 '），Excel 不会当公式算（问题 4）。"""
+        """A name such as =1+1 must be exported as escaped spreadsheet text (audit issue 4)."""
         for name in ("=1+1", "+cmd", "-2+3", "@SUM(A1)"):
             st, d = self.call("/api/plan", self.small(name, ""))
             self.assertEqual((st, d["saved"]), (200, True))
@@ -248,7 +253,7 @@ class TestServerAudit(TestServer):
         self.remove(lambda mb: mb["name"] in ("=1+1", "+cmd", "-2+3", "@SUM(A1)"))
 
     def test_save_code(self):
-        """提交口令（选填）：设了以后，别人用同一个游戏名 / ID 提交不会覆盖资料；方案照常显示（问题 5）。"""
+        """A configured save code prevents impersonated profile updates while still showing a plan (audit issue 5)."""
         st, d = self.call("/api/plan", self.small("口令测试", "777001", "kq79xz"))
         self.assertEqual((st, d["saved"], d["pin_set"]), (200, True, True))
         n0 = self.count("submissions")
@@ -261,13 +266,13 @@ class TestServerAudit(TestServer):
         self.assertIn("口令不对", d["save_msg"]["zh"])
         self.assertEqual(self.call("/api/plan", self.small("冒名", "777001", "a b"))[0], 400)
         self.assertEqual(self.count("submissions"), n0)
-        st, d = self.call("/api/plan", self.small("口令测试", "777001", " ｋｑ７９ｘｚ "))  # 全角、空格也认
+        st, d = self.call("/api/plan", self.small("口令测试", "777001", " ｋｑ７９ｘｚ "))  # Accept full-width characters and surrounding spaces.
         self.assertEqual((d["saved"], d["pin_set"]), (True, False))
         self.assertEqual(self.count("submissions"), n0 + 1)
         con = sqlite3.connect(server.DB_PATH)
         dump = "\n".join(con.iterdump())
         con.close()
-        self.assertNotIn("kq79xz", dump)  # 口令原文不进数据库
+        self.assertNotIn("kq79xz", dump)  # Never persist the plaintext code.
         st, summ = self.call("/api/admin/summary", admin=True)
         mb = next(m for m in summ["members"] if m["gid"] == "777001")
         self.assertTrue(mb["has_pin"])
@@ -288,7 +293,7 @@ class TestServerAudit(TestServer):
         self.remove(lambda m: m["gid"] == "777002")
 
     def test_identity_flags(self):
-        """管理页标出：同名的不同成员、同一 ID 用过别的名字（问题 5）。成员识别方式不变：有 ID 按 ID，没有按名字。"""
+        """Flag duplicate names and alternate names without changing ID/name identity semantics (audit issue 5)."""
         for name, gid in (("同名甲", ""), ("同名甲", "880001"), ("改名前", "880002"), ("改名后", "880002")):
             self.assertTrue(self.call("/api/plan", self.small(name, gid))[1]["saved"])
         st, summ = self.call("/api/admin/summary", admin=True)

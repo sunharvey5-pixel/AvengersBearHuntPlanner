@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,10 +21,10 @@
       <p class="sub" id="allianceLine"></p>
     </div>
     <label class="language-picker" for="languageSelect">
-      <span class="vh" data-i18n="language">语言</span>
-      <select id="languageSelect" aria-label="语言">
+      <span class="vh" data-i18n="language">Language</span>
+      <select id="languageSelect" aria-label="Language">
         <option value="zh" lang="zh">中文</option>
-        <option value="en" lang="en">English</option>
+        <option value="en" lang="en" selected>English</option>
         <option value="es" lang="es">Español</option>
         <option value="id" lang="id">Bahasa Indonesia</option>
         <option value="de" lang="de">Deutsch</option>
@@ -35,76 +35,76 @@
   <div class="shell">
     <div class="tabs" role="tablist" id="tabs">
       <button type="button" role="tab" class="tab" id="tab-form" aria-controls="view-form" aria-selected="true">
-        <span class="tnum" aria-hidden="true">1</span><span data-i18n="tab_form">填写资料</span></button>
+        <span class="tnum" aria-hidden="true">1</span><span data-i18n="tab_form">Your info</span></button>
       <button type="button" role="tab" class="tab" id="tab-plan" aria-controls="view-plan" aria-selected="false" aria-disabled="true" tabindex="-1">
-        <span class="tnum" aria-hidden="true">2</span><span data-i18n="tab_plan">分兵方案</span></button>
+        <span class="tnum" aria-hidden="true">2</span><span data-i18n="tab_plan">March plan</span></button>
       <button type="button" role="tab" class="tab" id="tab-whatif" aria-controls="view-whatif" aria-selected="false" aria-disabled="true" tabindex="-1">
-        <span class="tnum" aria-hidden="true">3</span><span data-i18n="tab_whatif">试算</span></button>
+        <span class="tnum" aria-hidden="true">3</span><span data-i18n="tab_whatif">What-if</span></button>
     </div>
   </div>
 </header>
 
 <main class="shell" id="main">
-  <!-- ① 填写资料 -->
+  <!-- 1. Member profile -->
   <section class="view" id="view-form" role="tabpanel" aria-labelledby="tab-form">
     <form id="form" novalidate>
       <section class="sec" aria-labelledby="h-who">
-        <h2 class="sectitle" id="h-who" data-i18n="s_who">你是谁</h2>
+        <h2 class="sectitle" id="h-who" data-i18n="s_who">About you</h2>
         <div class="grid who">
           <div class="fld" data-f="name">
-            <label for="name"><span data-i18n="name">游戏名</span><span class="rq" data-i18n="req">必填</span></label>
+            <label for="name"><span data-i18n="name">Game name</span><span class="rq" data-i18n="req">Required</span></label>
             <input id="name" maxlength="32" autocomplete="off" required aria-required="true">
           </div>
           <div class="fld" data-f="gid">
-            <label for="gid"><span data-i18n="gid">游戏 ID</span><span class="op" data-i18n="opt">选填</span></label>
+            <label for="gid"><span data-i18n="gid">Game ID</span><span class="op" data-i18n="opt">Optional</span></label>
             <input id="gid" inputmode="numeric" maxlength="24" autocomplete="off">
           </div>
           <div class="fld" data-f="pin">
-            <label for="pin"><span data-i18n="pin">提交口令</span><span class="op" data-i18n="opt">选填</span></label>
+            <label for="pin"><span data-i18n="pin">Save code</span><span class="op" data-i18n="opt">Optional</span></label>
             <div class="pin-control">
               <input type="password" id="pin" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="pinHelp">
-              <button type="button" class="btn small" id="pinToggle" aria-controls="pin" aria-pressed="false">显示</button>
+              <button type="button" class="btn small" id="pinToggle" aria-controls="pin" aria-pressed="false">Show</button>
             </div>
           </div>
         </div>
-        <p class="help" id="pinHelp" data-i18n="pin_help"></p>
+        <p class="help" id="pinHelp" data-i18n="pin_help">Protects your data from impersonation: the first code you enter is set, and every later save with this name or ID needs the same code (4–12 letters or digits; ask the admin to reset a forgotten code).</p>
       </section>
 
       <section class="sec" aria-labelledby="h-troops">
-        <h2 class="sectitle" id="h-troops"><span data-i18n="s_troops">兵力和出征</span><span class="rq" data-i18n="req">必填</span></h2>
+        <h2 class="sectitle" id="h-troops"><span data-i18n="s_troops">Troops & marches</span><span class="rq" data-i18n="req">Required</span></h2>
         <fieldset class="group" id="troopSet" aria-describedby="troopsHint">
-          <legend data-i18n="troops_legend">兵力</legend>
-          <p class="help" id="troopsHint" data-i18n="troops_hint"></p>
+          <legend data-i18n="troops_legend">Troops</legend>
+          <p class="help" id="troopsHint" data-i18n="troops_hint">The total after “/” next to each troop type on the march screen. Enter at least one.</p>
           <div class="grid three">
             <div class="fld tfld inf" data-f="inv_inf">
-              <label for="inv_inf"><span class="tmark inf" aria-hidden="true"></span><span data-i18n="inf">盾兵</span></label>
+              <label for="inv_inf"><span class="tmark inf" aria-hidden="true"></span><span data-i18n="inf">Infantry</span></label>
               <input id="inv_inf" inputmode="numeric" autocomplete="off">
             </div>
             <div class="fld tfld cav" data-f="inv_cav">
-              <label for="inv_cav"><span class="tmark cav" aria-hidden="true"></span><span data-i18n="cav">骑兵</span></label>
+              <label for="inv_cav"><span class="tmark cav" aria-hidden="true"></span><span data-i18n="cav">Cavalry</span></label>
               <input id="inv_cav" inputmode="numeric" autocomplete="off">
             </div>
             <div class="fld tfld arc" data-f="inv_arc">
-              <label for="inv_arc"><span class="tmark arc" aria-hidden="true"></span><span data-i18n="arc">弓兵</span></label>
+              <label for="inv_arc"><span class="tmark arc" aria-hidden="true"></span><span data-i18n="arc">Archers</span></label>
               <input id="inv_arc" inputmode="numeric" autocomplete="off">
             </div>
           </div>
         </fieldset>
         <fieldset class="group">
-          <legend data-i18n="march_legend">出征条件</legend>
+          <legend data-i18n="march_legend">March settings</legend>
           <div class="grid two">
             <div class="fld" data-f="base">
-              <label for="base"><span data-i18n="base">不带英雄时的出征容量</span></label>
+              <label for="base"><span data-i18n="base">March capacity without heroes</span></label>
               <input id="base" inputmode="numeric" autocomplete="off" placeholder="86,000" required aria-required="true" aria-describedby="baseHint">
             </div>
             <div class="fld">
-              <label for="marches"><span data-i18n="marches">这次出几队</span></label>
+              <label for="marches"><span data-i18n="marches">How many marches</span></label>
               <select id="marches"></select>
             </div>
           </div>
-          <p class="help" id="baseHint" data-i18n="base_hint"></p>
+          <p class="help" id="baseHint" data-i18n="base_hint">On the march screen with no heroes placed, the number after “/” at the top.</p>
           <div class="checks">
-            <label class="check"><input type="checkbox" id="self_rally" checked><span data-i18n="self_rally">我自己也开车（X0）</span></label>
+            <label class="check"><input type="checkbox" id="self_rally" checked><span data-i18n="self_rally">I start my own rally (X0)</span></label>
             <label class="check"><input type="checkbox" id="top_access" checked><span id="topLabel"></span></label>
           </div>
         </fieldset>
@@ -112,24 +112,24 @@
 
       <section class="sec" aria-labelledby="h-heroes">
         <div class="sechead">
-          <h2 class="sectitle" id="h-heroes" data-i18n="s_heroes">我的英雄</h2>
+          <h2 class="sectitle" id="h-heroes" data-i18n="s_heroes">My heroes</h2>
           <div class="minibtns">
-            <button type="button" class="btn small" id="allHeroes" data-i18n="all_heroes">全选</button>
-            <button type="button" class="btn small" id="noHeroes" data-i18n="no_heroes_btn">全不选</button>
+            <button type="button" class="btn small" id="allHeroes" data-i18n="all_heroes">Select all</button>
+            <button type="button" class="btn small" id="noHeroes" data-i18n="no_heroes_btn">Clear all</button>
           </div>
         </div>
         <p class="herocount" id="heroCount" aria-live="polite"></p>
         <div class="bulk-skills">
-          <label for="bulkS1" data-i18n="bulk_s1">批量设置首技能</label>
+          <label for="bulkS1" data-i18n="bulk_s1">Set first skills together</label>
           <select id="bulkS1"></select>
-          <button type="button" class="btn small" id="bulkApply" aria-disabled="true" data-i18n="bulk_apply">补齐未填等级</button>
-          <p class="help" data-i18n="bulk_hint">只补齐已选英雄的空等级，保留单独设置的等级。</p>
+          <button type="button" class="btn small" id="bulkApply" aria-disabled="true" data-i18n="bulk_apply">Fill missing levels</button>
+          <p class="help" data-i18n="bulk_hint">Only fills selected heroes with no level set. Existing levels are kept.</p>
         </div>
-        <p class="help" data-i18n="heroes_hint"></p>
+        <p class="help" data-i18n="heroes_hint">All heroes start selected; tap a card to remove a hero you don't have. Heroes that can lead also need their first skill level: Hero → Skills → first expedition skill.</p>
         <div id="heroGroups" class="herogroups"></div>
         <p class="ferr" id="heroes-err" hidden></p>
         <details class="more" id="capsBox">
-          <summary data-i18n="cap_title">英雄增加的容量</summary>
+          <summary data-i18n="cap_title">Capacity each hero adds (only change if not level 80)</summary>
           <p class="help" id="capHint"></p>
           <div class="caplist" id="capList"></div>
         </details>
@@ -137,11 +137,11 @@
 
       <details class="sec adv" id="adv">
         <summary class="advsum">
-          <span class="advtitle" data-i18n="adv_title">自开队与属性</span>
+          <span class="advtitle" data-i18n="adv_title">Your rally & stats</span>
           <span class="advnote" id="advNote"></span>
         </summary>
         <div class="advbody">
-          <p class="callout" id="noSelfNote" hidden data-i18n="stats_noself"></p>
+          <p class="callout" id="noSelfNote" hidden data-i18n="stats_noself">“I start my own rally” is unchecked, so your rally heroes, gear, gems, master attack and pets don't apply. Only Hunting Instinct (counts for all marches) is left below. What you entered is kept for when you check it again.</p>
           <div id="x0Block"></div>
           <div id="statsForm"></div>
         </div>
@@ -155,40 +155,40 @@
       </div>
       <div class="submitbar" id="submitBar">
         <p class="sbstatus" id="sbStatus" aria-live="polite" hidden></p>
-        <button type="submit" class="btn primary big" id="go" data-i18n="calc">生成分兵方案</button>
+        <button type="submit" class="btn primary big" id="go" data-i18n="calc">Generate plan</button>
       </div>
     </form>
   </section>
 
-  <!-- ② 分兵方案 -->
+  <!-- 2. Recommended plan -->
   <section class="view" id="view-plan" role="tabpanel" aria-labelledby="tab-plan" hidden></section>
 
-  <!-- ③ 试算 -->
+  <!-- 3. What-if simulator -->
   <section class="view" id="view-whatif" role="tabpanel" aria-labelledby="tab-whatif" hidden></section>
 </main>
 
 <footer class="shell appfoot">
   <details class="more fb" id="fbBox">
-    <summary data-i18n="fb_title">意见和建议</summary>
+    <summary data-i18n="fb_title">Feedback & suggestions</summary>
     <form id="fbForm" novalidate>
-      <p class="help" data-i18n="fb_hint"></p>
+      <p class="help" data-i18n="fb_hint">Tell us what's hard to use, what looks wrong, or what you'd like added. The admin will read it.</p>
       <div class="grid two">
         <div class="fld">
-          <label for="fbName"><span data-i18n="fb_name">游戏名</span><span class="op" data-i18n="opt">选填</span></label>
+          <label for="fbName"><span data-i18n="fb_name">Game name</span><span class="op" data-i18n="opt">Optional</span></label>
           <input id="fbName" maxlength="32" autocomplete="off">
         </div>
         <div class="fld">
-          <label for="fbKind"><span data-i18n="fb_kind">类型</span></label>
+          <label for="fbKind"><span data-i18n="fb_kind">Type</span></label>
           <select id="fbKind"></select>
         </div>
       </div>
       <div class="fld">
-        <label for="fbText"><span data-i18n="fb_text">内容</span></label>
+        <label for="fbText"><span data-i18n="fb_text">Message</span></label>
         <textarea id="fbText" rows="4" maxlength="1000" aria-describedby="fbCount"></textarea>
       </div>
       <div class="fbrow">
         <span class="fbcount" id="fbCount"></span>
-        <button type="submit" class="btn primary" id="fbGo" data-i18n="fb_send">提交意见</button>
+        <button type="submit" class="btn primary" id="fbGo" data-i18n="fb_send">Send feedback</button>
       </div>
       <p class="fbmsg" id="fbMsg" role="status" aria-live="polite"></p>
     </form>

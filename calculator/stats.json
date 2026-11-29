@@ -1,11 +1,11 @@
 {
-  "_说明": [
-    "游戏里核对过的属性数值表（2026-11-29，只看不改）。计算器用这些表把成员填的装备、宝石、大师、宠物换算成攻击力 / 杀伤力。",
-    "官方规则（战报「属性来源」的说明）：进攻方加成来自发起进攻或集结的领主。所以这些属性只在成员自己开的车（X0）里生效；参加别人的车，按车主的属性算。狩猎本能例外：它加的是自己的打熊伤害积分，所有队伍都算。",
-    "伤害估算：每个兵种的伤害 ∝ (1 + 攻击力%) × (1 + 杀伤力%) × (1 + 集结杀伤技能%) × 宠物系数。研究、官职等其他来源按管理员的数值（alliance.json 的 stats_reference）。这是常用的公式，不是官方公布的公式。"
+  "_description": [
+    "In-game conversion tables checked on 2026-11-29. The calculator converts hero gear, gems, masters, and pets into attack/lethality using these values.",
+    "The battle report’s attribute-source rule assigns attacking bonuses to the lord starting the attack or rally. These stats therefore affect own rallies (X0); joining rallies use the rally leader’s stats. Hunting Instinct is an exception: its personal bear-hunt score bonus applies to all marches.",
+    "Estimated troop damage is proportional to (1+attack%)*(1+lethality%)*(1+rally-skill%)*pet multiplier. Research, titles, and other sources use alliance.json stats_reference. This is a modeling formula, not an official published damage formula."
   ],
   "hero_gear": {
-    "_说明": "头盔、鞋子 = 英雄本兵种杀伤力；护手、铠甲是生命，不影响伤害。每件 = (base + per_plus × 强化等级) × (1 + mastery × 精通等级)，只有传说装备有精通。实测：传说 +0 15%、+7 17.45%、+50 32.5%、+60 精通1 39.6%、+80 精通4 60.2%；史诗 +0 9%、+50 19.5%。",
+    "_description": "Helmets and boots provide troop-type lethality; gloves and armor provide health. Per piece = (base + per_plus*enhancement)*(1 + mastery*mastery_level); mastery applies only to legendary gear. Checked examples: legendary +0 15%, +7 17.45%, +50 32.5%, +60 mastery 1 39.6%, +80 mastery 4 60.2%; epic +0 9%, +50 19.5%.",
     "legend": {"base": 15, "per_plus": 0.35, "mastery": 0.1},
     "epic": {"base": 9, "per_plus": 0.21, "mastery": 0},
     "pieces": 2,
@@ -13,32 +13,32 @@
     "max_mastery": 20
   },
   "exclusive": {
-    "_说明": "专属装备 +N：本兵种杀伤力 = 每级数值 × N（每级数值在 heroes.json 的 exclusive.rate）。专属技能等级 = ceil(N / 2)。赫尔加「狂热共鸣」、马林「无敌舰队」= 发起集结时集结部队杀伤力 +x%：Lv3 10%、Lv5 15% 是实测，Lv1、Lv2、Lv4 按线性估计。",
+    "_description": "Exclusive gear +N: troop-type lethality = exclusive.rate from heroes.json * N. Skill level = ceil(N/2). Helga/Marlin exclusive skills increase rally troop lethality when starting a rally. Lv3 10% and Lv5 15% were checked in-game; Lv1/Lv2/Lv4 are linearly estimated.",
     "max_plus": 10,
     "rally_lethality": [0, 5, 7.5, 10, 12.5, 15]
   },
   "gems": {
-    "_说明": "领主装备每件 3 个宝石孔：上两件 = 骑兵、中两件 = 盾兵、下两件 = 弓兵，所以每个兵种 6 颗。每颗加本兵种杀伤力，下标 = 宝石等级（0 = 没镶）。",
+    "_description": "Lord gear has three gem slots per piece: top two pieces are Cavalry, middle two Infantry, bottom two Archers. Each troop type has six lethality gems. Array index is gem level; 0 means empty.",
     "per_type": 6,
     "lethality": [0, 9, 12, 16, 19, 25, 30, 35, 40, 45, 50, 55]
   },
   "lord_gear": {
-    "_说明": "领主装备：上两件 = 骑兵攻击力、中两件 = 盾兵、下两件 = 弓兵。每件实测：稀有 3 星 29.75%、史诗 0 星 34%、再下一阶 36.89%。6 件稀有 3 星套装 = 全兵种攻击 +4.5%，6 件史诗 = +5%（3 件套只加防御）。",
+    "_description": "Top two lord gear pieces provide Cavalry attack, middle two Infantry attack, bottom two Archer attack. Checked per-piece examples: rare 3-star 29.75%, epic 0-star 34%, next tier 36.89%. Six rare 3-star pieces give 4.5% all-troop attack; six epic pieces give 5%. The three-piece set affects defense only.",
     "piece_examples": [29.75, 34, 36.89],
     "set_examples": [4.5, 5],
     "max_total": 300,
     "max_set": 50
   },
   "master": {
-    "_说明": "大师：「大师属性加成详情」里的部队攻击力合计（管理员是 8.10% = 维拉 4.95% + 罗曼 3.15%）。",
+    "_description": "Total troop attack from Master attribute bonus details. The reference is 8.10% = Vera 4.95% + Roman 3.15%.",
     "max": 100
   },
   "hunt": {
-    "_说明": "大师·维拉「狩猎本能」：打熊伤害积分 +x%，只算自己，所有队伍都算。下标 = 技能等级。",
+    "_description": "Vera’s Hunting Instinct increases personal bear-hunt damage score across all marches. Array index is skill level.",
     "pct": [0, 2, 4, 6, 9, 12, 15, 18, 21, 24, 27, 30]
   },
   "gaze": {
-    "_说明": "宠物「恐怖凝视」：敌方生命 −x%。按熊没有生命加成估算：伤害 × 1 / (1 − x%)。「恐怖咆哮」只在急袭时生效，对打熊没有影响，所以不用填。下标 = 技能等级。",
+    "_description": "Terrifying Gaze reduces enemy health by x%. Assuming no bear health bonus, use damage multiplier 1/(1-x%). Terrifying Roar applies only to raids and does not affect bear hunts. Array index is skill level.",
     "pct": [0, 1.5, 2, 2.5, 3, 3.5, 4, 5]
   }
 }

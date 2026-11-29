@@ -1,6 +1,6 @@
 "use strict";
-// 打熊伤害估算（拖动轴用）。公式与 engine.py 的 gear_piece / contrib / x0_factor 相同、运算顺序也相同；
-// tests/test_engine.py 会用 node 跑这个文件，核对两边算出的系数一致。改公式时两边一起改。
+// Slider damage model: match engine.py gear_piece/contrib/x0_factor formulas and operation order.
+// tests/test_engine.py runs this file in Node to enforce consistency; update both implementations together.
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -14,13 +14,13 @@
     return (k.base + k.per_plus * (g.plus || 0)) * (1 + k.mastery * (g.mastery || 0));
   }
 
-  // eff：填好空项后的属性（专属没填是 null = 按管理员同一兵种位的加成）；sim：服务器返回的模型数据
+  // eff contains reference-filled stats; null exclusive gear uses the reference troop slot. sim is server model data.
   function contrib(eff, sim) {
     const tb = sim.tables;
     const c = { gear: {}, excl: {}, rally: {}, gems: {}, lord: {} };
     for (const t of TYPES) {
       const slot = sim.slot[t];
-      c.gear[t] = slot ? gearPiece(eff.gear[t][0], tb.hero_gear) + gearPiece(eff.gear[t][1], tb.hero_gear) : 0;  // 头盔 + 鞋子
+      c.gear[t] = slot ? gearPiece(eff.gear[t][0], tb.hero_gear) + gearPiece(eff.gear[t][1], tb.hero_gear) : 0;  // Helmet + boots.
       const n = eff.excl[t];
       const ex = slot ? slot.excl : null;
       if (!slot) { c.excl[t] = 0; c.rally[t] = 0; }
@@ -51,7 +51,7 @@
     return { F, A, L, rally };
   }
 
-  // 自开队每个兵种的系数 S（管理员 = 1）和狩猎本能倍数 P
+  // Own-rally S per troop type (reference = 1) and Hunting Instinct multiplier P.
   function stats(eff, sim) {
     const c = contrib(eff, sim);
     const f = x0Factor(c, sim.ref.other);
@@ -60,12 +60,12 @@
     return { S, P: 1 + c.hunt / 100, A: f.A, L: f.L, rally: f.rally };
   }
 
-  // 每队每个兵种的系数：自开队用 S，其余 1
+  // Per-march/type factors: S for own rallies, 1 for joining rallies.
   function sMatrix(sim, S) {
     return sim.limit.map((_, i) => (i === sim.self && S ? TYPES.map((t) => S[t]) : [1, 1, 1]));
   }
 
-  // 每个情景的伤害 D = Σ队 W × Σ兵种 k·S·n^α；plan[i] = [盾, 骑, 弓]
+  // Scenario damage D = sum(marches W * sum(types k*S*n^alpha)); plan[i] = [Infantry, Cavalry, Archers].
   function dvals(sim, plan, Sm) {
     const per = sim.models.map(([a, ki, kc, ka]) => plan.map((r, i) => {
       const s = Sm[i];
@@ -75,7 +75,7 @@
     return sim.scen.map(([, W, j]) => W.reduce((acc, w, i) => acc + w * per[j][i], 0));
   }
 
-  // 相对伤害（与优化目标一致：各情景按概率取几何平均），再乘狩猎本能的变化
+  // Relative damage uses the objective's probability-weighted geometric mean, then the Hunting Instinct change.
   function ratio(sim, d1, d0, p1, p0) {
     let s = 0;
     sim.scen.forEach(([p], k) => {
@@ -84,7 +84,7 @@
     return Math.exp(s) * (p1 / p0);
   }
 
-  // 每队占总伤害的比例（各情景按概率平均）
+  // Per-march damage share, averaged across scenario probabilities.
   function shares(sim, plan, Sm) {
     const per = sim.models.map(([a, ki, kc, ka]) => plan.map((r, i) => {
       const s = Sm[i];
@@ -99,8 +99,8 @@
     return out;
   }
 
-  // ---------- 拖动后的重新分兵（在浏览器里算；松手后服务器再用 V7.3 模型精确重算）
-  // 约束和 engine.build_model 一样：每队不超过上限；每队最低盾兵；参加队推荐下限（每队至少要放的兵合计超过总兵力时不用）。
+  // ---------- Browser replanning; the server refines results after slider release
+  // Match engine.build_model capacity/Infantry bounds and feasible joining-march recommendations.
   function limits(sim, inv) {
     const M = sim.limit.length;
     const R = sim.rules || { min_inf: 0, want: sim.limit.map(() => 0) };
@@ -118,7 +118,7 @@
     return { M: sim.limit.length, L: sim.limit, mods };
   }
 
-  // 目标值 f = Σ 概率 × log(伤害)（和服务器优化的目标一样）、每个情景的伤害 D、梯度 G[i][t] = ∂f/∂兵数
+  // Objective f = sum(probability*log(damage)); scenario damage D and gradient G[i][t] = df/dtroops.
   function evalPlan(ob, n) {
     const M = ob.M;
     let f = 0;
@@ -147,7 +147,7 @@
     return { f, D, G };
   }
 
-  // 沿一步挪兵的方向找最好的步长：目标沿直线是凹的，用带区间保护的牛顿法。ents = [[队, 兵种, ±1]]（只含真实队伍）
+  // Maximize the concave objective along a transfer with safeguarded Newton steps; ents = [march,type,+/-1].
   function lineSearch(ob, n, st, ents, dmax) {
     const at = (x) => {
       let f = 0, f1 = 0, f2 = 0;
@@ -174,7 +174,7 @@
       return [f, f1, f2];
     };
     const end = at(dmax);
-    if (end[1] >= 0) return [dmax, end[0]];            // 一直在变好：走到头
+    if (end[1] >= 0) return [dmax, end[0]];            // Improvement continues to the interval endpoint.
     const z = at(0);
     if (z[1] <= 0) return [0, st.f];
     let lo = 0, hi = dmax, x = z[2] < 0 ? -z[1] / z[2] : dmax / 2, fx = st.f;
@@ -191,7 +191,7 @@
     return [x, fx];
   }
 
-  // 把起点改成满足新兵力的可行方案：超出库存的按比例扣；补够最低盾兵；不超上限；补够推荐下限（先用闲置的，再从有富余的队挪）
+  // Repair the starting plan: trim excess inventory, restore Infantry, respect capacities, and fill feasible minimums using idle troops then surplus marches.
   function repair(L, inv, lo, lbs, start) {
     const M = L.length;
     const n = start.map((r) => [Math.max(r[0], 0), Math.max(r[1], 0), Math.max(r[2], 0)]);
@@ -249,7 +249,7 @@
         }
       }
     }
-    // 各队都空着（例如从 0 兵开始）：先把闲置的兵装进去，否则伤害是 0、梯度没有方向
+    // Seed empty marches with idle troops so damage is positive and gradients are defined.
     if (n.every((r, i) => tot(i) <= 0) && idle.some((v) => v > 0)) {
       for (let i = 0; i < M; i++) {
         for (let t = 0; t < 3; t++) { const d = Math.min(idle[t], L[i] - tot(i)); if (d > 0) { n[i][t] += d; idle[t] -= d; } }
@@ -258,9 +258,9 @@
     return { n, idle };
   }
 
-  // 重新分兵：反复做「把一种兵从一处挪到另一处」或「两处互换两种兵」里收益最大的一步（「闲置」当成伤害为 0、
-  // 没有上限的一处），步长用线搜索。容量满了时就会用强的兵换下弱的兵。返回 { plan, f }。
-  const SCALE = 10000;      // 挑哪一步时，一阶收益按最多挪 1 万兵估
+  // Repeatedly choose the best same-type transfer or two-type swap; idle troops have zero damage and no capacity limit.
+  // Line search selects the step; full marches can replace weaker troops. Return { plan, f }.
+  const SCALE = 10000;      // Rank candidate moves by first-order gain over at most 10,000 troops.
   function optimize(sim, inv, Sm, start, maxMoves) {
     const ob = objective(sim, Sm);
     const { M, L } = ob;
@@ -283,14 +283,14 @@
         for (let b = 0; b <= M; b++) {
           if (a === b) continue;
           const roomB = b < M ? L[b] - tot[b] : Infinity;
-          for (let t = 0; t < 3; t++) {              // 挪：t 从 a 到 b（a 少了、b 多了）
+          for (let t = 0; t < 3; t++) {              // Transfer type t from a to b.
             const r = g(b, t) - g(a, t);
             if (r <= 0) continue;
             const dm = Math.min(avail(a, t), roomB, slackA);
             if (dm >= 1) offer(r * Math.min(dm, SCALE), dm, [[a, t, -1], [b, t, 1]]);
           }
           if (b < a) continue;
-          for (let t = 0; t < 3; t++) {              // 换：t 从 a 到 b，u 从 b 到 a（两处总数不变）
+          for (let t = 0; t < 3; t++) {              // Swap t from a to b and u from b to a, preserving both march totals.
             for (let u = 0; u < 3; u++) {
               if (t === u) continue;
               const r = g(b, t) - g(a, t) + g(a, u) - g(b, u);
@@ -314,8 +314,8 @@
     return { plan: n, f: st.f };
   }
 
-  // 锚点：一份服务器方案（推荐方案，或拖动后服务器重算的方案）。估算 = 服务器方案的伤害 ×（浏览器重新分兵后 ÷ 浏览器在锚点的最优），
-  // 所以在锚点上正好等于服务器的数；换了兵力或属性时反映重新分兵。ctx = { sim, plan, inv, S0, P0 }。
+  // Anchor to the latest server plan: server damage * (browser replanned damage / browser optimum at the anchor).
+  // This matches the server at the anchor and reflects later inventory/stat changes. ctx = { sim, plan, inv, S0, P0 }.
   let anchorSeq = 0;
   function anchor(s0, d0, ctx) {
     const val = ratio(s0, dvals(ctx.sim, ctx.plan, ctx.S0), d0, ctx.P0, s0.P);
@@ -326,7 +326,7 @@
   const sameInv = (a, b) => a.inf === b.inf && a.cav === b.cav && a.arc === b.arc;
   const sameS = (a, b) => a.length === b.length && a.every((r, i) => r.every((v, t) => Math.abs(v - b[i][t]) <= 1e-12 * Math.max(1, Math.abs(v))));
 
-  // 某组兵力、属性下的伤害（推荐方案 = 1）和对应的分兵。warm = 从哪个方案开始优化（相邻的点接着算就很快）
+  // Damage (recommendation = 1) and allocation for given inventory/stats; warm starts from a neighboring optimum.
   function estimate(A, inv, Sm, P, warm) {
     const c = A.ctx;
     if (sameInv(inv, c.inv) && sameS(Sm, c.S0)) return { r: A.val * P / c.P0, plan: c.plan, exact: true };
@@ -335,8 +335,8 @@
     return { r, plan: sol.plan, exact: false };
   }
 
-  // 伤害曲线：只改 type 这一种兵的总数、其余不变，每个点都重新分兵（推荐方案 = 100）。xs 从小到大。
-  // 从最接近现在兵数的点开始，往两边一个接一个算，每个点都从相邻点的方案出发。
+  // Vary one troop type at increasing xs; replan each point, with the recommendation indexed to 100.
+  // Begin nearest the current troop count and solve outward using neighboring allocations as warm starts.
   function curve(A, inv, Sm, P, type, xs, warm) {
     const out = new Array(xs.length);
     if (!xs.length) return out;

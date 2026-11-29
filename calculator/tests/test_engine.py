@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""计算核心的测试。运行：cd calculator && python3 -m unittest discover -s tests -v   （约 40 秒）"""
+"""Calculation-engine tests. Run from calculator: python3 -m unittest discover -s tests -v."""
 import json
 import math
 import os
@@ -27,7 +27,7 @@ def my_account():
 
 
 def check_rules(tc, raw, res):
-    """不论输入是什么，结果都必须满足的规则。"""
+    """Assert rules that every valid result must satisfy, regardless of input profile."""
     inp = engine.parse_input(raw, ALLIANCE, HEROES)
     seen = set()
     for x in res["marches"]:
@@ -60,7 +60,7 @@ def check_rules(tc, raw, res):
 
 class TestSolver(unittest.TestCase):
     def test_fast_solver_matches_original_and_reproduces_v73(self):
-        """快速版和原工具逐位一致；用 V7.3 的阵容重算，得到的就是 bear_config.json 里 fixed 的数。"""
+        """Match the reference solver bit for bit and reproduce the V7.3 fixed plan in bear_config.json."""
         raw = my_account()
         inp = engine.parse_input(raw, ALLIANCE, HEROES)
         roles = engine.plan_roles(inp, ALLIANCE)
@@ -90,9 +90,9 @@ class TestMyAccount(unittest.TestCase):
     def test_heroes(self):
         ms = self.res["marches"]
         self.assertEqual([h["id"] for h in ms[0]["heroes"]], ["zoe", "jabel", "marlin"])
-        self.assertEqual(ms[1]["heroes"][0]["id"], "amane")      # Lv5 攻击类排在杀伤类前（lead_order）
+        self.assertEqual(ms[1]["heroes"][0]["id"], "amane")      # Lv5 attack precedes lethality under lead_order.
         self.assertEqual({ms[2]["heroes"][0]["id"], ms[3]["heroes"][0]["id"]}, {"chenko", "yeonwoo"})
-        self.assertEqual(ms[4]["heroes"][0]["id"], "amadeus")    # Lv4 杀伤类在 Lv4 敌方受伤类前
+        self.assertEqual(ms[4]["heroes"][0]["id"], "amadeus")    # Lv4 lethality precedes Lv4 damage-taken skills.
         self.assertEqual(ms[5]["heroes"][0]["id"], "petra")
         self.assertEqual(ms[6]["heroes"][0]["id"], "jaeger")
 
@@ -127,7 +127,7 @@ class TestCases(unittest.TestCase):
         raw = profile(heroes={"chenko": {"s1": 5}, "amane": {"s1": 5}}, x0={"inf": "none", "cav": "chenko", "arc": "auto"})
         res, _ = engine.compute(raw)
         check_rules(self, raw, res)
-        # 琴科是成员指定的，照放；雨音是参加队唯一剩下的首位，「自动」不拿它
+        # Honor the manual Chenko choice; Auto preserves Amane as the only remaining joining leader.
         self.assertEqual([h["id"] for h in res["marches"][0]["heroes"]], ["chenko"])
         self.assertEqual(res["marches"][1]["heroes"][0]["id"], "amane")
 
@@ -199,18 +199,18 @@ class TestInputErrors(unittest.TestCase):
         self.bad(base_capacity=500)
         self.bad(marches=0)
         self.bad(marches=9)
-        self.bad(heroes={"chenko": {}})                  # 进攻类英雄没填首技能等级
+        self.bad(heroes={"chenko": {}})                  # An offensive leader is missing its first-skill level.
         self.bad(heroes={"chenko": {"s1": 6}})
-        self.bad(x0={"inf": "zoe", "cav": "auto", "arc": "auto"})  # 没有这名英雄
-        self.bad(heroes={"zoe": {"s1": 5}}, x0={"inf": "auto", "cav": "zoe", "arc": "auto"})  # 兵种不对
+        self.bad(x0={"inf": "zoe", "cav": "auto", "arc": "auto"})  # Hero not owned.
+        self.bad(heroes={"zoe": {"s1": 5}}, x0={"inf": "auto", "cav": "zoe", "arc": "auto"})  # Incorrect troop type.
 
     def test_unknown_hero_ignored(self):
         res, inp = engine.compute(profile(heroes={"nobody": {"s1": 5}}))
         self.assertEqual(inp["owned"], {})
 
     def test_stat_errors(self):
-        self.bad(stats={"gems": {"inf": [3, 3]}})                              # 宝石要 6 颗
-        self.bad(stats={"gems": {"inf": [3, 3, 3, 3, 3, 12]}})                 # 最高 Lv11
+        self.bad(stats={"gems": {"inf": [3, 3]}})                              # Six gems are required.
+        self.bad(stats={"gems": {"inf": [3, 3, 3, 3, 3, 12]}})                 # Maximum level is 11.
         self.bad(stats={"lord": {"cav": "abc"}})
         self.bad(stats={"lord": {"cav": -1}})
         self.bad(stats={"gear": {"arc": {"rarity": "gold", "plus": 3}}})
@@ -221,13 +221,13 @@ class TestInputErrors(unittest.TestCase):
         self.bad(stats={"master": "x"})
 
 
-# ------------------------------------------------------------------ 自开队属性
+# ------------------------------------------------------------------ Own-rally stats
 TABLES = engine.load_tables()
 REF = ALLIANCE["stats_reference"]
 
 
 def ref_stats():
-    """管理员本人的属性，全部明确填上。"""
+    """Explicitly supply every administrator reference stat."""
     return {"gear": {t: dict(REF["gear"][t]) for t in T}, "excl": dict(REF["excl"]), "lord": dict(REF["lord"]),
             "gems": {t: list(REF["gems"][t]) for t in T}, "set": REF["set"], "master": REF["master"],
             "hunt": REF["hunt"], "gaze": REF["gaze"]}
@@ -248,14 +248,14 @@ class TestStats(unittest.TestCase):
             self.assertAlmostEqual(engine.gear_piece({"rarity": rarity, "plus": plus, "mastery": mastery}, hg), want, places=9)
 
     def test_reference_matches_battle_report(self):
-        """管理员的属性换算回去，和白狮战报「加成详情」（扣掉当时英雄装备、加上现在的）对得上。"""
+        """Convert reference stats consistently with the battle report after replacing its original hero gear."""
         refm = engine.reference_model(ALLIANCE, TABLES, BY_ID)
         for t, a in (("inf", 393.9), ("cav", 380.6), ("arc", 405.6)):
             self.assertAlmostEqual(refm["A"][t], a, places=6)
-        # 白狮战报杀伤 219.2/199.1/218.1 是带 18% 史诗装备的；换成佐伊/杰贝尔/马林的装备和专属
+        # Reference lethality 219.2/199.1/218.1 used 18% epic gear; substitute Zoe/Jabel/Marlin gear and exclusives.
         for t, report, gear, excl in (("inf", 219.2, 79.2, 24), ("cav", 199.1, 120.4, 10), ("arc", 218.1, 120.4, 36)):
             self.assertAlmostEqual(refm["L"][t], report - 18 + gear + excl, places=6)
-        self.assertEqual(refm["rally"], 10.0)  # 马林 +6 → 无敌舰队 Lv3
+        self.assertEqual(refm["rally"], 10.0)  # Marlin +6 maps to exclusive skill level 3.
 
     def test_blank_or_same_as_admin_is_exactly_v73(self):
         for stats in ({}, ref_stats()):
@@ -284,7 +284,7 @@ class TestStats(unittest.TestCase):
         check_rules(self, raw, res)
         S = res["sim"]["S"][0]
         self.assertTrue(all(s < 1 for s in S))
-        self.assertTrue(all(s == 1.0 for row in res["sim"]["S"][1:] for s in row))  # 参加别人的车不受影响
+        self.assertTrue(all(s == 1.0 for row in res["sim"]["S"][1:] for s in row))  # Joining rallies are unaffected.
         self.assertLess(res["marches"][0]["total"], self.base["marches"][0]["total"])
 
     def test_stronger_rally_gets_more_troops(self):
@@ -313,7 +313,7 @@ class TestStats(unittest.TestCase):
         self.assertIn("只算了狩猎本能", " ".join(n["zh"] for n in res["notes"]))
 
     def test_exclusive_of_unverified_or_missing_hero(self):
-        # 自开队没放盾兵英雄，却填了盾兵专属 → 提示没算进去
+        # Infantry exclusive gear without an Infantry hero must produce an ignored-stat note.
         raw = profile(heroes={"chenko": {"s1": 4}, "saul": {}}, x0={"inf": "none", "cav": "auto", "arc": "saul"},
                       stats={"excl": {"inf": 5, "arc": 4}})
         res, _ = engine.compute(raw)
@@ -336,7 +336,7 @@ class TestStats(unittest.TestCase):
         self.assertLess(abs(math.exp(vq - vf) - 1), 0.001)
 
     def test_polish_fixes_rounding_loss_in_top_rally(self):
-        """取整把最强车弄成 99,800 的情况：微调后补满 100,000，而且整体不会变差。"""
+        """Repair rounding losses such as 99,800 in the strongest rally without reducing the objective."""
         raw = my_account()
         raw["stats"] = {"gear": {"arc": {"rarity": "epic", "plus": 50}}, "excl": {"arc": 3}, "lord": {"arc": 34},
                         "gems": {"arc": [2, 2, 2, 2, 2, 0]}, "hunt": 5}
@@ -346,7 +346,7 @@ class TestStats(unittest.TestCase):
 
 
 class TestJsModel(unittest.TestCase):
-    """网页 static/model.js 的公式要和 engine.py 一致。"""
+    """Keep static/model.js formulas consistent with engine.py."""
 
     def test_js_matches_python(self):
         node = shutil.which("node")
@@ -361,7 +361,7 @@ class TestJsModel(unittest.TestCase):
             e = json.loads(json.dumps(sim["eff"]))
             for t in T:
                 e["gear"][t] = []
-                for _ in range(2):  # 头盔、鞋子分开
+                for _ in range(2):  # Separate helmet and boots.
                     pc = {"rarity": rnd.choice(["none", "epic", "legend"]), "plus": rnd.randint(0, 100), "mastery": rnd.randint(0, 6)}
                     if pc["rarity"] != "legend":
                         pc["mastery"] = 0
@@ -387,7 +387,7 @@ class TestJsModel(unittest.TestCase):
                 self.assertAlmostEqual(g["S"][t], w["S"][t], places=12)
             self.assertAlmostEqual(g["P"], w["P"], places=12)
         self.assertEqual(got["r"], 1)
-        # 每个情景的伤害与 Python 一致
+        # Every scenario's damage matches Python.
         models = [tuple(k) for k in sim["models"]]
         S = [dict(zip(T, row)) for row in sim["S"]]
         troops = [x["troops"] for x in res["marches"]]
@@ -397,8 +397,7 @@ class TestJsModel(unittest.TestCase):
 
 
 class TestReplan(unittest.TestCase):
-    """网页拖动时在浏览器里重新分兵（static/model.js 的 estimate / curve）：要和服务器重新算的结果一致。
-    以前网页只往空位加兵，容量满时多练兵显示「没有收益」，服务器重算却会用强的兵换下弱的（审计问题 1）。"""
+    """Browser estimate/curve replanning must agree with the server, including replacing weak troops at full capacity rather than filling empty slots only."""
 
     SCRIPT = (
         "const BM = require(process.argv[1]); const inp = JSON.parse(require('fs').readFileSync(0, 'utf8'));"
@@ -443,9 +442,8 @@ class TestReplan(unittest.TestCase):
             self.assertLess(abs(c["page"] - c["server"]), tol, f"{ch}: 网页 {c['page']:.3f}，服务器 {c['server']:.3f}")
 
     def check_curves(self, raw, base, out):
-        """同一套规则下，某种兵越多、重新分兵后的伤害不会变少。总兵力刚够每队都放到推荐人数时，服务器开始按推荐下限分兵，
-        伤害会往下跳（联盟规则，不是算错）：这些点要和服务器重算的结果一致，网页在这里把曲线断开并说明。"""
-        self.assertEqual(out["at"], 100)  # 推荐方案那一点正好 = 100（直接用服务器的方案）
+        """Within one rule regime, adding troops must not reduce replanned damage. At the feasibility threshold, applying the recommended minimum can cause a rule-driven drop; server and browser must agree and the graph must break the curve there."""
+        self.assertEqual(out["at"], 100)  # The recommended point is exactly 100 using the server plan.
         jumps = []
         for t in T:
             c = out["curves"][t]
@@ -463,7 +461,7 @@ class TestReplan(unittest.TestCase):
         return jumps
 
     def test_full_capacity(self):
-        """6 队装不下全部兵：多练弓兵会换下闲置不了的弱兵，伤害要涨；多练盾兵（本来就闲置）不涨。"""
+        """Six full marches must replace weaker troops when adding Archers; additional already-idle Infantry has no benefit."""
         raw = my_account()
         raw["marches"] = 6
         changes = [{"inv": {"arc": 10000}}, {"inv": {"arc": 30000}}, {"inv": {"cav": 10000}},
@@ -471,17 +469,17 @@ class TestReplan(unittest.TestCase):
         base, out = self.run_cases(raw, changes)
         self.assertGreater(sum(base["idle"].values()), 0)
         self.check_close(out, changes)
-        self.assertGreater(out["cases"][0]["page"], 100.5)                 # 以前这里是 100（显示没收益）
-        self.assertLess(abs(out["cases"][3]["page"] - 100), 0.05)            # 盾兵本来就闲置：确实没收益
+        self.assertGreater(out["cases"][0]["page"], 100.5)                 # Previously this incorrectly remained at 100 (no benefit).
+        self.assertLess(abs(out["cases"][3]["page"] - 100), 0.05)            # Already-idle Infantry correctly adds no benefit.
         jumps = self.check_curves(raw, base, out)
-        self.assertIn("inf", [j[0] for j in jumps])                          # 盾兵少到 2 万多时不按推荐下限算
+        self.assertIn("inf", [j[0] for j in jumps])                          # With only about 20,000 Infantry, the recommended minimum is relaxed.
         arc = out["curves"]["arc"]
         x0 = base["sim"]["inventory"]["arc"]
         beyond = [y for x, y in zip(arc["xs"], arc["ys"]) if x > x0 + 20000]
-        self.assertGreater(beyond[0], 100.5)                                 # 弓兵曲线在现有兵数之后不是平的
+        self.assertGreater(beyond[0], 100.5)                                 # The Archer curve must continue increasing beyond the current count.
 
     def test_room_left(self):
-        raw = my_account()  # 7 队：还有空位
+        raw = my_account()  # Seven marches still have spare capacity.
         changes = [{"inv": {"inf": -30000}}, {"inv": {"cav": 10000}}, {"inv": {"arc": 30000}},
                    {"stats": {"gems": {"arc": [9] * 6}, "hunt": "8"}}]
         base, out = self.run_cases(raw, changes)
@@ -490,12 +488,12 @@ class TestReplan(unittest.TestCase):
 
 
 class TestMinimums(unittest.TestCase):
-    """每队至少要放的兵（推荐下限、最低盾兵）凑不够时要提示（审计问题 3）。"""
+    """Warn when the combined recommended size and minimum-Infantry requirements are infeasible (audit issue 3)."""
 
     def test_self_rally_minimum_counts(self):
         raw = my_account()
         raw["inventory"], raw["marches"] = {"inf": 30000, "cav": 30000, "arc": 30000}, 2
-        res, _ = engine.compute(raw)  # 自开队要留 5,000 盾兵，参加队到不了 90,000
+        res, _ = engine.compute(raw)  # Reserving 5,000 Infantry for the own rally leaves the joining march below 90,000.
         self.assertTrue(any("推荐的人数" in n["zh"] for n in res["notes"]))
 
     def test_enough_troops_keeps_minimum(self):
@@ -507,7 +505,7 @@ class TestMinimums(unittest.TestCase):
 
 
 class TestGearPieces(unittest.TestCase):
-    """头盔、鞋子分开填（审计问题 6：以前要填两件的平均，60.5 这样的数会被拒）。"""
+    """Separate helmet/boots input avoids rejecting fractional averages such as 60.5 (audit issue 6)."""
     SLOT = {"inf": "zoe", "cav": "jabel", "arc": "marlin"}
 
     def S(self, gear):

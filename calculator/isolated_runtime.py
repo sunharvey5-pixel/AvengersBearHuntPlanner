@@ -32,7 +32,7 @@ FORWARD_STATE = DATA / "runtime_forward.json"
 def tool(name):
     path = shutil.which(name) or str(Path("/opt/homebrew/bin", name))
     if not Path(path).exists():
-        raise RuntimeError(f"缺少 {name}，请先安装该工具。")
+        raise RuntimeError(f"Missing {name}; install it before continuing.")
     return path
 
 
@@ -56,7 +56,7 @@ def ensure_vm():
         if mounts == [str(STORE)]:
             return
         subprocess.run([tool("colima"), "stop", PROFILE], check=True)
-    print("正在启动隔离虚拟机……", flush=True)
+    print("Starting the isolated virtual machine…", flush=True)
     subprocess.run([tool("colima"), "start", PROFILE, "--activate=false", "--template=false", "--ssh-config=false",
                     "--ssh-agent=false", "--cpu", "2", "--memory", "2", "--disk", "12",
                     "--mount", str(STORE) + ":w", "--vm-type", "vz", "--mount-type", "virtiofs"], check=True)
@@ -83,7 +83,7 @@ def build_image():
         base_file.chmod(0o600)
     base = base_file.read_text().strip()
     if not base.startswith("python@sha256:") or len(base.split(":")[-1]) != 64:
-        raise RuntimeError("隔离环境基础镜像记录格式不对，请检查。")
+        raise RuntimeError("Invalid isolated-runtime base-image record.")
     digest.update(b"\0base\0" + base.encode())
     tag = "bear-calculator:" + digest.hexdigest()[:20]
     if docker("image", "inspect", tag, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
@@ -97,7 +97,7 @@ def build_image():
             target.chmod(0o644)
         (context / "Dockerfile").write_text(f"FROM {base}\nENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1\nCOPY . /app\nRUN chmod -R a+rX /app\nWORKDIR /app/calculator\nCMD [\"python3\",\"server.py\",\"--host\",\"0.0.0.0\",\"--port\",\"8787\",\"--workers\",\"2\",\"--data\",\"/data\"]\n")
         # Build context contains an explicit source allowlist, no member data or keys.
-        print("正在构建计算器隔离镜像……", flush=True)
+        print("Building the isolated calculator image…", flush=True)
         docker("build", "--network=none", "--tag", tag, str(context), check=True)
     return tag
 
@@ -108,7 +108,7 @@ def inspect():
         return None
     item = json.loads(result.stdout)[0]
     if item.get("Config", {}).get("Labels", {}).get("com.bearcalc.managed") != "1":
-        raise RuntimeError("同名容器不是本项目创建的，未作改动。")
+        raise RuntimeError("A container with this name is not managed by this project; it was left untouched.")
     return item
 
 
@@ -133,7 +133,7 @@ def stop_forward():
                 break
             time.sleep(.1)
         else:
-            raise RuntimeError("本机转发仍在退出，请稍后再试。")
+            raise RuntimeError("The local forward is still stopping; try again shortly.")
     FORWARD_STATE.unlink(missing_ok=True)
 
 
@@ -149,11 +149,11 @@ def ensure_forward():
     item = inspect()
     address = item["NetworkSettings"]["Networks"]["bear-private"]["IPAddress"]
     if not re.fullmatch(r"[0-9.]+", address):
-        raise RuntimeError("隔离容器地址格式不对。")
+        raise RuntimeError("Invalid isolated-container address.")
     cfg = Path.home() / ".colima" / "_lima" / "colima-bear-trial" / "ssh.config"
     aliases = re.findall(r"^Host (\S+)$", cfg.read_text(), flags=re.M)
     if len(aliases) != 1:
-        raise RuntimeError("隔离虚拟机 SSH 配置格式不对。")
+        raise RuntimeError("Invalid SSH configuration for the isolated VM.")
     with (DATA / "runtime_forward.log").open("w") as log:
         process = subprocess.Popen(["/usr/bin/ssh", "-F", str(cfg), "-o", "ControlMaster=no", "-o", "ControlPath=none",
                                     "-o", "ControlPersist=no", "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes",
@@ -174,7 +174,7 @@ def ensure():
     if network.returncode == 0:
         settings = json.loads(network.stdout)[0]
         if not settings.get("Internal") or settings.get("Labels", {}).get("com.bearcalc.managed") != "1":
-            raise RuntimeError("隔离网络配置不符合要求，公网入口未开启。")
+            raise RuntimeError("The isolated network configuration failed validation; public access remains closed.")
     image = build_image()
     current = inspect()
     host = current["HostConfig"] if current else {}
@@ -218,7 +218,7 @@ def ensure():
         except (OSError, ValueError):
             pass
         time.sleep(.2)
-    raise RuntimeError("隔离计算器未启动成功；公网入口未开启。")
+    raise RuntimeError("The isolated calculator did not start; public access remains closed.")
 
 
 def main():
@@ -236,19 +236,19 @@ def main():
         ensure()
         if args.action == "admin":
             url = ORIGIN + "/admin#token=" + (STORE / "admin_token.txt").read_text().strip()
-            print("仅供你自己使用的本机管理链接：" + url)
+            print("Private local administrator URL: " + url)
             if args.open:
                 webbrowser.open(url)
             return
-        print("隔离计算器已运行：" + ORIGIN + "/")
-        print("进程只可读程序和专用数据目录；管理员仍使用原来的本机管理链接。")
+        print("Isolated calculator running at: " + ORIGIN + "/")
+        print("The container can access only application files and its dedicated data directory. Use the existing local administrator URL.")
         if args.open:
             webbrowser.open(ORIGIN + "/")
     elif args.action == "stop":
         stop_forward()
         if inspect():
             docker("stop", "--time", "10", CONTAINER, check=True, stdout=subprocess.DEVNULL)
-        print("隔离计算器已停止，数据保留。")
+        print("The isolated calculator has stopped. Data is retained.")
     elif args.action == "backup":
         ensure_vm()
         item = inspect()
@@ -257,7 +257,7 @@ def main():
             stop_forward()
             docker("stop", "--time", "10", CONTAINER, check=True, stdout=subprocess.DEVNULL)
         try:
-            target = HERE.parent / "备份" / ("数据备份_" + datetime.datetime.now().strftime("%Y%m%d_%H%M%S"))
+            target = HERE.parent / "backups" / ("data_backup_" + datetime.datetime.now().strftime("%Y%m%d_%H%M%S"))
             target.mkdir(mode=0o700, parents=True)
             source = sqlite3.connect(STORE / "bear.db")
             destination = sqlite3.connect(target / "bear.db")
@@ -270,13 +270,13 @@ def main():
             for name in ("admin_token.txt", "gateway.key"):
                 shutil.copyfile(STORE / name, target / name)
                 (target / name).chmod(0o600)
-            print("数据与管理口令已备份到：" + str(target))
+            print("Data and administrator credentials backed up to: " + str(target))
         finally:
             if was_running:
                 ensure()
     else:
         item = inspect()
-        print("隔离计算器：" + ("运行中" if item and item["State"]["Running"] else "未运行"))
+        print("Isolated calculator: " + ("running" if item and item["State"]["Running"] else "stopped"))
 
 
 if __name__ == "__main__":

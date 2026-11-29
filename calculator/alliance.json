@@ -1,12 +1,12 @@
 {
-  "_说明": [
-    "联盟设置，由管理员（你）修改；保存后下一次计算就生效，不用重启服务器。",
-    "join_cap / join_min：参加别人集结每队上限 / 推荐下限。自开队不限，只受出征容量限制。",
-    "tiers：参加集结的车分几档，按顺序给每位成员的队伍分配；per_member = 每人有几队进这一档；optional=true 的档位成员可以说「进不去」。",
-    "weight / range：这一档车的整场集结权重（普通车 = 1）和 [保守, 乐观] 范围，来自 V7.3 模型，都是模型假设，不是官方公式；打完熊按战报再调。",
-    "leaders：这一档车头的名字，只用来显示在调度建议里。",
-    "notice_zh / notice_en：页面上的数据保存说明，必须保留，让成员知道数据会被保存。",
-    "lead_order：参加队首位英雄同等级时，按首技能类别的先后排（attack 攻击、lethality 杀伤、dmg_taken 敌方受伤、chance_dmg 概率增伤、dot 持续伤害）。默认按 V7.3 报告：攻击类补另一个乘区，排在杀伤前；如果最强车上攻击类已经很多，可以把 lethality 调到前面。"
+  "_description": [
+    "Administrator-managed alliance settings. Changes apply to the next calculation without restarting the server.",
+    "join_cap / join_min: per-member upper limit and recommended minimum when joining rallies. Own rallies are limited only by march capacity.",
+    "tiers: joining rally tiers assigned in order; per_member controls marches per member in a tier. An optional tier allows members to opt out.",
+    "weight / range: relative whole-rally weight (regular rally = 1) and conservative/optimistic range. These V7.3 model assumptions are not an official formula; recalibrate from battle reports.",
+    "leaders: rally leader names shown in dispatch guidance.",
+    "notice_zh / notice_en: legacy notice fields retained for compatibility; the member page does not display them.",
+    "lead_order: first-skill class tie-breaker for joining leaders at the same level. V7.3 ranks attack before lethality for a separate multiplier; move lethality first if the strongest rally already has many attack skills. Other classes are damage-taken, chance-damage, and damage-over-time."
   ],
   "alliance": "AVG",
   "server": 2355,
@@ -21,10 +21,10 @@
   "notice_en": "By tapping Generate plan you agree that your game name, game ID, troops, heroes and stats will be saved on the AVG admin's computer, only for bear-hunt planning. What-if trials are not saved.",
   "self": {"zh": "自己开车", "en": "Your own rally", "weight": 1.4, "range": [1.0, 2.2]},
   "stats_reference": {
-    "_说明": [
-      "管理员本人 2026-11-29 的属性（游戏里核对）。V7.3 的车权重是按这套属性定的：成员的属性和这里一样时，结果与 V7.3 完全相同；成员没填的项也按这里算。",
-      "成员自开队的伤害系数 = 成员的 (1+攻击%)(1+杀伤%)(1+集结杀伤技能%)×宠物系数 ÷ 这里算出的同一个数。以后按新战报重新校准车权重时，把这里也改成当时的数值。",
-      "other_attack / other_lethality = 研究、官职等其他来源，从白狮战报「加成详情」扣掉已知部分得到（攻击 393.9/380.6/405.6、杀伤 219.2/199.1/218.1，当时带霍华德/琴科/奎恩，史诗 +0 装备每人 18%）。成员不填这一项，按这里算。"
+    "_description": [
+      "Administrator reference stats checked in-game on 2026-11-29. V7.3 rally weights were calibrated against these stats. Matching member stats reproduce V7.3 results; omitted member fields use this reference.",
+      "Own-rally factor = member (1+attack%)(1+lethality%)(1+rally-skill%)*pet multiplier divided by the same reference expression. Update the reference when recalibrating rally weights from new reports.",
+      "other_attack / other_lethality cover research, titles, and other sources, derived by subtracting known contributions from a White Lion battle report: attack 393.9/380.6/405.6 and lethality 219.2/199.1/218.1, with Howard/Chenko/Quinn and epic +0 gear contributing 18% each. Members use these reference values."
     ],
     "heroes": {"inf": "zoe", "cav": "jabel", "arc": "marlin"},
     "gear": {"inf": {"rarity": "legend", "plus": 60, "mastery": 1},
@@ -40,7 +40,7 @@
     "other_attack": {"inf": 313.3, "cav": 308.5, "arc": 325.0},
     "other_lethality": {"inf": 105.2, "cav": 105.1, "arc": 104.1}
   },
-  "whatif": {"_说明": "右侧拖动轴松手后重新分兵用的快速设置（不存数据库）。迭代少一些，误差约 0.03%，和取整误差差不多。", "iters": 400, "line_search": 24, "rate_per_10min": 120},
+  "whatif": {"_description": "Fast unsaved replanning after slider release. Fewer iterations introduce about 0.03% error, comparable to rounding error.", "iters": 400, "line_search": 24, "rate_per_10min": 120},
   "tiers": [
     {"id": "top", "zh": "最强车", "en": "Strongest rally", "leaders": "WERDAN", "weight": 4.6, "range": [2.5, 6.9], "per_member": 1, "optional": true},
     {"id": "second", "zh": "第二强车", "en": "2nd strongest rally", "leaders": "dutl", "weight": 1.6, "range": [1.1, 2.5], "per_member": 1},

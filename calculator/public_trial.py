@@ -22,7 +22,7 @@ import security
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
 STATE = DATA / "public_trial.json"
-LINK = HERE.parent / "公网试用地址.txt"
+LINK = HERE.parent / "PUBLIC_TRIAL_URL.txt"
 ORIGIN = "http://127.0.0.1:8787"
 PUBLIC_ORIGIN = "http://127.0.0.1:8788"
 GATEWAY_STATE = DATA / "gateway_process.json"
@@ -88,7 +88,7 @@ def stop_gateway():
                 break
             time.sleep(.1)
         else:
-            raise RuntimeError("公网网关仍在退出，请稍后再试。")
+            raise RuntimeError("The public gateway is still stopping; try again shortly.")
     GATEWAY_STATE.unlink(missing_ok=True)
 
 
@@ -119,17 +119,17 @@ def ensure_gateway():
             break
         time.sleep(.2)
     stop_gateway()
-    raise RuntimeError("安全网关未启动，公网隧道保持关闭。")
+    raise RuntimeError("The restricted gateway did not start; the public tunnel remains closed.")
 
 
 def show(state):
-    print("\n公网试用已开启：", flush=True)
-    print(state.get("url") or "正在连接，请稍后双击「查看公网试用.command」。", flush=True)
-    print("\n只把上面的成员链接发给联盟。成员可在页面底部提交「意见和建议」。")
-    print("计算器和隧道在后台运行，可以关闭这个终端窗口。")
-    print("电脑需保持开机联网；合盖、主动休眠或重启会中断试用。")
-    print("双击「关闭公网试用.command」停止对外访问，成员数据继续保留。")
-    print("重新开启后网址会变化，请重新分享。\n")
+    print("\nPublic trial is available at:", flush=True)
+    print(state.get("url") or "Connecting; open public-trial-status.command shortly to check progress.", flush=True)
+    print("\nShare the member URL above with your alliance. Members can use Feedback & suggestions at the bottom of the page.")
+    print("The calculator and tunnel run in the background; you can close this terminal.")
+    print("Keep the Mac on and connected. Closing the lid, sleeping, or restarting interrupts access.")
+    print("Open stop-public-trial.command to close public access while retaining member data.")
+    print("Starting a new tunnel changes the URL; share the new address.\n")
 
 
 def stop(state):
@@ -140,11 +140,11 @@ def stop(state):
                 break
             time.sleep(.1)
         if running(state):
-            raise RuntimeError("隧道仍在退出，请稍后再双击关闭。")
+            raise RuntimeError("The tunnel is still stopping; try the stop launcher again shortly.")
     STATE.unlink(missing_ok=True)
     stop_gateway()
-    LINK.write_text("公网试用已关闭。双击「开启公网试用.command」可生成新的试用网址。\n")
-    print("公网试用已关闭，本机计算器和成员数据保留。")
+    LINK.write_text("Public access is closed. Open start-public-trial.command to generate a new trial URL.\n")
+    print("Public access is closed. The local calculator and member data are retained.")
 
 
 def start(state):
@@ -162,14 +162,14 @@ def start(state):
         fallback = Path("/opt/homebrew/bin/cloudflared")
         cloudflared = str(fallback) if fallback.is_file() else None
     if not cloudflared:
-        raise RuntimeError("请先按 Cloudflare 官方说明安装 cloudflared：brew install cloudflared")
+        raise RuntimeError("Install cloudflared first: brew install cloudflared")
     log_path = DATA / "public_trial_tunnel.log"
     with private_log(log_path) as log:
         process = subprocess.Popen([cloudflared, "tunnel", "--no-autoupdate", "--protocol", "http2", "--url", PUBLIC_ORIGIN],
                                    cwd=HERE, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
     state = {"pid": process.pid, "url": None, "target": PUBLIC_ORIGIN, "started_at": datetime.datetime.now().astimezone().isoformat()}
     write_state(state)
-    print("正在连接 Cloudflare，通常需要几十秒……", flush=True)
+    print("Connecting to Cloudflare; this usually takes a few dozen seconds…", flush=True)
     for _ in range(90):
         log = log_path.read_text(errors="replace")
         match = URL_PATTERN.search(log)
@@ -177,9 +177,9 @@ def start(state):
             state["url"] = match.group()
         if match and "Registered tunnel connection" in log:
             write_state(state)
-            LINK.write_text(state["url"] + "\n\n发这个成员链接给联盟即可。意见入口在页面底部。\n"
-                            "电脑需要保持开机联网；关闭、重启隧道后旧链接失效。\n"
-                            "双击「查看公网试用.command」查看状态；双击「关闭公网试用.command」停止。\n")
+            LINK.write_text(state["url"] + "\n\nShare this member URL with your alliance. Feedback is available at the bottom of the page.\n"
+                            "Keep the Mac on and connected. Closing or restarting the tunnel invalidates the old URL.\n"
+                            "Open public-trial-status.command to check status, or stop-public-trial.command to stop access.\n")
             if sys.platform == "darwin" and Path("/usr/bin/caffeinate").exists():
                 subprocess.Popen(["/usr/bin/caffeinate", "-i", "-w", str(process.pid)], stdin=subprocess.DEVNULL,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
@@ -191,13 +191,13 @@ def start(state):
     if running(state):
         process.terminate()
     STATE.unlink(missing_ok=True)
-    LINK.write_text("公网隧道未连接成功，请重新双击「开启公网试用.command」。\n")
-    raise RuntimeError("隧道连接未成功；本机计算器不受影响。连接日志在 calculator/data/public_trial_tunnel.log。")
+    LINK.write_text("The public tunnel could not connect. Try start-public-trial.command again.\n")
+    raise RuntimeError("The tunnel could not connect; the local calculator is unaffected. See calculator/data/public_trial_tunnel.log.")
 
 
 def main():
     os.umask(0o077)
-    parser = argparse.ArgumentParser(description="开启 / 查看 / 关闭联盟公网试用")
+    parser = argparse.ArgumentParser(description="Start, inspect, or stop the alliance public trial")
     parser.add_argument("action", choices=("start", "status", "stop"))
     args = parser.parse_args()
     security.private_data(DATA)
@@ -211,7 +211,7 @@ def main():
         elif running(state):
             show(state)
         else:
-            print("当前没有运行中的公网隧道，双击「开启公网试用.command」即可开启。")
+            print("No public tunnel is running. Open start-public-trial.command to start one.")
 
 
 if __name__ == "__main__":

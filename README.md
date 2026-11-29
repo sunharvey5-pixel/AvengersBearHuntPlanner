@@ -1,45 +1,68 @@
 # AvengersBearHuntPlanner
 
-为 Kingshot 联盟制作的猎熊计划工具：填写兵力、英雄和出征条件，生成分兵方案，并通过试算比较兵力与属性变化。
+A bear-hunt planning tool for Kingshot alliances. Enter troop counts, heroes, and march settings to generate recommended allocations, copy a plan, and explore changes in the What-if simulator.
 
-界面支持中文、英语、西班牙语、印尼语、德语和俄语，提供方案复制与成员反馈入口。
+The member interface supports **English, Chinese, Spanish, Indonesian, German, and Russian**. Documentation, administrator tools, and developer comments use English. Chinese localization data remains available for Chinese-speaking members.
 
-## 本地开发
+## Try the planner
 
-需要 Python 3.14；服务端只使用 Python 标准库。
+1. Choose your language at the top of the page.
+2. Enter your in-game name, total troop counts, march capacity **without heroes**, and number of marches.
+3. Select only heroes you own and provide their first expedition skill levels when prompted.
+4. Choose whether you start your own rally, then select **Generate plan**.
+5. Copy the plan or use **What-if** to explore different troop counts and stats. Advanced stats are optional.
+
+Use **Feedback & suggestions** at the bottom of the member page to report problems. For source-code questions or reproducible bugs, open a GitHub issue with your language, device/browser, reproduction steps, and expected versus actual behavior.
+
+## Local development
+
+Use Python 3.14. The server uses only the Python standard library.
 
 ```bash
-cd calculator
-python3 server.py
+git clone https://github.com/sunharvey5-pixel/AvengersBearHuntPlanner.git
+cd AvengersBearHuntPlanner/calculator
+python3 server.py --open
 ```
 
-打开 `http://127.0.0.1:8787/`。这种启动方式供本地开发使用，不包含隔离部署。
+The local member page is `http://127.0.0.1:8787/`. This development command does **not** provide the isolated deployment described below.
 
-## Mac 隔离部署与联盟试用
+## Isolated deployment on macOS
 
-需要 Docker CLI、Colima、Caddy 和 cloudflared。项目提供以下双击脚本：
+Install Docker CLI, Colima, Caddy, and cloudflared, then use these launchers from the repository root:
 
-- `启动计算器.command`：在专用虚拟机及受限容器中启动计算器。
-- `开启公网试用.command`：通过只放行成员功能的网关建立临时公网隧道。
-- `查看公网试用.command`、`关闭公网试用.command`：查看或关闭当前试用入口。
-- `查看管理后台.command`：打开仅供本机管理员使用的后台。
-- `备份计算器数据.command`、`停止计算器.command`：备份数据或停止服务。
+| Launcher | Action |
+| --- | --- |
+| `start-calculator.command` | Start the dedicated VM and restricted calculator container. |
+| `start-public-trial.command` | Publish member routes through the restricted gateway and a temporary tunnel. |
+| `public-trial-status.command` | Show the current trial URL. |
+| `stop-public-trial.command` | Close public access while keeping the local calculator running. |
+| `open-admin.command` | Open the administrator page through the local interface. |
+| `backup-data.command` | Briefly pause writes, back up data and keys, then restore the service. |
+| `stop-calculator.command` | Stop the tunnel, calculator container, and dedicated VM. |
 
-详细配置、运行限制和安全边界见 [运行说明](calculator/README.md)。
+Double-click a launcher in Finder, or run it from a terminal with `./start-calculator.command`. The public URL is written to `PUBLIC_TRIAL_URL.txt`. Keep the Mac powered on and connected while sharing a trial link.
 
-## 测试
+See the [operator and developer guide](calculator/README.md) for configuration, model assumptions, storage, and deployment boundaries.
 
-跨语言与前后端一致性测试还需要 Node.js；网关集成测试需要 Caddy。
+## Tests
+
+Node.js is required for browser/server consistency checks. Caddy is required for gateway integration tests.
 
 ```bash
 cd calculator
 python3 -m unittest discover -s tests
 ```
 
-当前包含 76 项测试，覆盖分兵、属性换算、六语言、输入解析、保存口令和安全边界。
+The suite contains 76 tests covering allocation, stat conversion, localization, numeric input, save codes, persistence, and security boundaries.
 
-## 数据与配置
+## Repository layout
 
-`calculator/alliance.json`、`calculator/heroes.json`、`calculator/stats.json` 为项目配置。自开英雄远征技能的建模范围及其他限制见运行说明，结果用于估算和计划安排。
+- `calculator/`: web application, administrator interface, deployment tools, and tests.
+- `calculator/alliance.json`: alliance rules, rally weights, and reference stats.
+- `calculator/heroes.json`: hero metadata and verified skill classifications.
+- `calculator/stats.json`: gear, gem, master, and pet conversion tables.
+- `kingshot_bear_allocator.py` and `bear_config.json`: the V7.3 reference allocator and example configuration.
 
-成员资料、意见、数据库、管理口令、日志、临时网址及本机部署状态均保留在本地，并由 `.gitignore` 排除，不提交到仓库。
+Member records, feedback, databases, credentials, logs, temporary URLs, backups, and machine-specific deployment state are excluded from Git. Source code is publicly readable; administrator access to a running instance remains private.
+
+Results are model estimates, not official game damage predictions. Own-rally heroes' expedition skills are not yet fully modeled; see the guide before comparing formations.

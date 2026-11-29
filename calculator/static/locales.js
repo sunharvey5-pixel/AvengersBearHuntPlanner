@@ -92,7 +92,7 @@
     eg: ["p. ej., {v}", "mis. {v}", "z. B. {v}", "Например, {v}"],
     st_global: ["Todos los tipos de tropa", "Semua jenis pasukan", "Alle Truppentypen", "Все типы войск"],
     st_set: ["Ataque del conjunto del señor %", "Serangan set perlengkapan lord %", "Angriff durch Herrscherausrüstungsset %", "Атака комплекта правителя, %"],
-    st_set_hint: ["6 piezas raras de 3★ = 4.5; 6 épicas = 5; sin conjunto, 0.", "6 bagian langka 3★ = 4.5; 6 epik = 5; isi 0 jika tidak ada.", "6 seltene Teile mit 3★ = 4.5; 6 epische = 5; ohne Set: 0.", "6 редких предметов 3★ = 4.5; 6 эпических = 5; если нет, укажите 0."],
+    st_set_hint: ["6 piezas raras de 3★ = 4,5; 6 épicas = 5; sin conjunto, 0.", "6 bagian langka 3★ = 4,5; 6 epik = 5; isi 0 jika tidak ada.", "6 seltene Teile mit 3★ = 4,5; 6 epische = 5; ohne Set: 0.", "6 редких предметов 3★ = 4,5; 6 эпических = 5; если нет, укажите 0."],
     st_master: ["Ataque de tropas de maestro %", "Serangan pasukan master %", "Meister-Truppenangriff %", "Атака войск мастера, %"],
     st_master_hint: ["Maestros → detalles de bonificaciones → ataque total de tropas.", "Master → detail bonus atribut → total serangan pasukan.", "Meister → Bonusdetails → gesamter Truppenangriff.", "Мастера → подробности бонусов → общая атака войск."],
     st_hunt: ["Instinto de caza de Vera", "Naluri Berburu Vera", "Veras Jagdinstinkt", "Охотничий инстинкт Веры"],

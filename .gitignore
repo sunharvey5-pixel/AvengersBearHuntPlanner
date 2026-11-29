@@ -29,3 +29,14 @@ venv/
 .pytest_cache/
 .idea/
 .vscode/
+
+# Generated English paths and legacy local launcher aliases
+/backups/
+/PUBLIC_TRIAL_URL.txt
+/启动计算器.command
+/停止计算器.command
+/开启公网试用.command
+/关闭公网试用.command
+/查看公网试用.command
+/查看管理后台.command
+/备份计算器数据.command

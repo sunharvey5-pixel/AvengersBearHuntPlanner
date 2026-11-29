@@ -1,12 +1,12 @@
 {
-  "_说明": [
-    "英雄资料库。type: inf=盾(步兵) cav=骑 arc=弓。rarity: SSR/SR/R（英文站叫 Legendary/Epic/Rare）。gen: 第几代（游戏里 S3 标 = 第 3 代）。",
-    "s1 = 第一个远征技能。参加集结时只有首位英雄的首技能生效（游戏出征说明），所以 offensive=true 的英雄才会被安排当参加队首位。",
-    "offensive=null 表示还没在游戏里核实：计算器只拿它补位，不当首位。核实后改成 true/false，并把 verified 改成 true。",
-    "x0 = 自开队「自动」选人的先后（越小越优先）：已核实的强英雄在前，没核实技能的往后放；成员可以在页面上自己指定。",
-    "中文名、兵种、稀有度：2026-11-28 在游戏里逐个核对。英文名：kingshotguide.com/heroes（2026-11-28）；en_verified=false 的是按排除法对应的。",
-    "新英雄出来后照格式加一条，并在 static/heroes/ 放一张 104x132 的头像（文件名 = id.png）。",
-    "exclusive = 专属装备（2026-11-29 游戏里核对）：rate = 每强化 1 级加的本兵种杀伤力 %；rally=true 表示专属技能是「发起集结时集结部队杀伤力 +x%」（数值表见 stats.json）。佐伊、杰贝尔的远征专属技能只对守城生效，所以 rally=false。萨洛、小佩拉、阿玛迪斯等的专属还没核对，没写的英雄填了专属也按管理员的数值估算。"
+  "_description": [
+    "Hero catalog. type: inf=Infantry, cav=Cavalry, arc=Archers. rarity: SSR/SR/R = Legendary/Epic/Rare. gen is the hero generation (in-game S3 means generation 3).",
+    "s1 is the first expedition skill. Joining rallies use only the first hero’s first skill, so only offensive=true heroes may lead joining marches.",
+    "offensive=null means unverified in-game: the hero can fill capacity but cannot lead. Set true/false and verified=true after checking.",
+    "x0 is the own-rally Auto selection priority (smaller first). Verified strong heroes precede unverified heroes; members can override the selection.",
+    "Chinese names, types, and rarities were checked in-game on 2026-11-28. English names were checked against kingshotguide.com/heroes on that date; en_verified=false indicates a match inferred by elimination.",
+    "Add new heroes using this format and place a 104x132 portrait in static/heroes/ named id.png.",
+    "exclusive: in-game gear data checked on 2026-11-29. rate is troop-type lethality % per enhancement level. rally=true means the exclusive skill increases rally troop lethality when starting a rally; values are in stats.json. Zoe/Jabel exclusive expedition skills apply to city defense, so rally=false. Unverified exclusives, including Saul, Petra, and Amadeus, fall back to the reference troop slot."
   ],
   "heroes": [
     {"id": "zoe", "zh": "佐伊", "en": "Zoe", "en_verified": true, "type": "inf", "rarity": "SSR", "gen": 2, "x0": 1,

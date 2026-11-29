@@ -1,105 +1,101 @@
-# AvengersBearHuntPlanner · AVG / 2355 · v7
+# AvengersBearHuntPlanner — Operator and Developer Guide
 
-联盟成员填兵力、英雄和（选填的）自开队属性，页面给出每队去哪、带哪些英雄、盾骑弓各多少兵、每波的出兵顺序，
-可以一键复制发到聊天里；「试算」页可以拖动兵力、装备、宝石等，看伤害怎么变。
-兵数用 V7.3 稳健模型（上一级目录的 kingshot_bear_allocator.py），属性都按管理员填时与原工具逐位一致。
+The planner assigns heroes and Infantry/Cavalry/Archers to marches, produces a dispatch order for each wave, and provides a browser-side What-if simulator backed by server recalculation. It uses the V7.3 robust allocator in `../kingshot_bear_allocator.py`.
 
-## 启动、重启、停止与备份
-- 双击项目文件夹里的 **`启动计算器.command`**：启动专用 Colima 虚拟机及受限 Docker 容器，打开本机成员页 `http://127.0.0.1:8787/`。关闭终端窗口不会停止后台服务。
-- 双击 **`查看管理后台.command`**：打开仅在本机可用的管理链接，查看成员资料与意见。管理口令保留原值，文件在 `data/store/admin_token.txt`；不要分享管理链接。
-- 修改 Python、JSON 或网页文件后，双击启动计算器或开启公网试用，脚本会检测源码变化、重建隔离镜像并更新容器。现有公网隧道可沿用，不必因为页面更新重建隧道。
-- 双击 **`停止计算器.command`**：关闭公网入口、计算容器及专用虚拟机，数据保留。只想停公网访问时使用「关闭公网试用.command」。
-- 双击 **`备份计算器数据.command`**：短暂停止写入，备份数据库和管理口令到项目的私有「备份」目录，然后恢复计算服务。不要在容器运行时直接用宿主机 SQLite 编辑 `data/store/bear.db`。
-- 实时数据位于 `data/store/`，启动配置位于 `data/`，二者分离。恢复或回滚前先停止服务；不要覆盖运行中的数据库。加固前的代码和数据库在 `备份/安全加固前_20261129_151924/`。
-- 日常使用上面的脚本。直接运行 `python3 server.py` 是开发方式，不使用虚拟机和容器隔离，请勿将它直接接公网。
+## Start, update, stop, and back up
 
-## 让联盟成员从外网试用
-- 在项目文件夹双击 **`开启公网试用.command`**，会检查 / 启动计算器，再建立 Cloudflare 临时隧道。需要先安装官方工具：`brew install cloudflared`（本机已安装）。
-- 成功后成员网址写入项目文件夹的 **`公网试用地址.txt`**；双击 **`查看公网试用.command`** 也能查看当前网址。重复开启会沿用已运行的隧道。
-- 只分享成员网址。成员在页面底部「意见和建议」提交反馈，管理员仍在本机管理页查看「成员意见」。管理口令链接只供管理员自己使用。
-- 双击 **`关闭公网试用.command`** 停止对外访问，本机计算器和数据库保留。重新开启会生成新网址，旧网址不再可用。
-- 计算器和隧道在后台运行，关闭管理脚本的终端窗口不会关闭它们。隧道运行期间用 `caffeinate -i` 防止空闲自动休眠；合盖、主动休眠、断网、关机仍会导致外网无法访问。
-- 隧道只转发本机安全网关 `127.0.0.1:8788`，网关再连接隔离计算器，无需修改路由器或把应用绑定到所有网卡。成员资料和意见仍存本机 SQLite；不要同时在两台电脑上编辑同一个数据库文件。
-- 此方式用于收集试用意见，不保证全天可用。Cloudflare 官方说明：https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/
+The launchers below live in the repository root. The macOS isolated runtime requires Docker CLI, Colima, Caddy, and cloudflared.
 
-## 安全边界
-- 公网网关采用 Caddy，仅允许成员页、明确列出的静态资源和计算 / 试算 / 反馈接口；管理页面、管理接口和后台脚本都返回 404。管理口令头不会向后转发，后端也独立拒绝来自网关的管理访问。
-- 计算进程位于单独的 `bear-trial` 虚拟机与容器中。虚拟机只共享 `data/store`，不共享个人目录；容器取消全部 Linux capabilities，禁止获取新权限，程序根文件系统只读，未挂载 Docker 控制接口。容器内 UID 为 0，以兼容该平台的共享目录映射，但这不授予 Mac 管理员权限。
-- 容器使用 Docker internal 网络，没有直接发布端口，不能主动连接外网。本机经独立 SSH 转发访问计算器；两个本机入口均只监听 127.0.0.1。
-- 容器上限：2 核、512 MiB 内存、128 个进程 / 线程；后端最多 48 个连接、10 秒读取超时、4 个计算队列名额。超时任务实际结束前不会释放计算名额。
-- 公网动态请求总预算为每分钟 180 次，另有按来源的计算、试算与反馈限制。限流来源只信任带私有网关密钥的请求，网关启动配置不共享给容器。网关密钥由计算器校验，保存在专用数据目录。
-- JSON 正文最多 64 KiB，拒绝重复键、超深结构、非有限数值、错误 Unicode 和歧义请求边界；跨站提交与 DNS 重绑定 Host 被拒绝。每条响应后关闭后端连接。
-- 数据目录权限 700，数据和口令文件 600。数据库加 WAL 最多 256 MiB，提交记录最多 20,000 条，磁盘剩余不足 1 GiB 时停止保存。无法保存时仍显示计算结果与未保存提醒。
-- 本机已启用 Mac 防火墙和隐身模式；FileVault、SIP 和应用来源校验已确认开启。
-- 按管理员选择，公网保持无需联盟访问口令；拿到链接的人仍能使用。限流与隔离降低风险，不能保证抵御所有拒绝服务攻击或未知漏洞。长期大范围使用应迁到独立服务器，及时更新系统、Caddy、cloudflared、Colima 和基础镜像。基础镜像可用 `python3 calculator/isolated_runtime.py update` 更新；镜像标识包含基础镜像摘要，更新后会重新构建。
+- **`start-calculator.command`** starts the dedicated `bear-trial` VM and restricted container, then opens `http://127.0.0.1:8787/`. Closing the launcher terminal does not stop the background service.
+- **`open-admin.command`** opens the local administrator page. The token is retained in `calculator/data/store/admin_token.txt`. Do not share the administrator URL.
+- After changing Python, JSON, or static files, run the calculator or public-trial launcher again. It detects source changes and rebuilds the isolated image. An existing public tunnel can retain its URL during an application update.
+- **`stop-public-trial.command`** closes public access and its gateway. **`stop-calculator.command`** also stops the calculator container and dedicated VM. Both retain member data.
+- **`backup-data.command`** pauses writes, saves the database and keys to a private `backups/` directory, and restarts the service if it was running. Do not edit the live database from the host while the container is writing to it.
 
-## 页面（三个标签页：填写资料 → 分兵方案 → 试算；切换标签页不丢任何输入）
-- **填写资料**：顺序是「你是谁 → 兵力和出征 → 我的英雄 → 自开队与属性（选填，默认收起）→ 生成分兵方案」。
-  - 必填 / 选填都有标记。「生成分兵方案」按钮固定在屏幕底部，不用翻过选填项去找。
-  - 填错时错误写在字段旁边，底部有可以点的错误清单（点了跳到那个字段），填的内容都留着。
-  - 游戏 ID 选填；**提交口令**选填（4～12 位数字或字母，见下面「数据」），默认隐藏，可点按钮显示 / 隐藏。
-- **我的英雄**：按盾 / 骑 / 弓分组，卡片大小一样；选中 = 彩色头像 + 对勾，没选 = 灰色 + 虚线框。默认全选（和 v3 一样）。
-  能当首位的英雄选中后，名字下面固定位置有「首技能等级」下拉框；上面一行写着「已选几名 · 还有几名没选首技能等级」。
-  可用「批量设置首技能 → 补齐未填等级」一次填好已选英雄的空等级，保留已经单独设置的等级；未选英雄不会被填写。
-  取消英雄时，自开队里选了这名英雄的会改回「自动」并写明。
-- **自开队与属性**：没勾「我自己也开车」时，自开队英雄和属性整块隐藏，只剩所有队伍都算的狩猎本能（填过的内容留着）。隐藏属性不提交、不校验，重新勾选后恢复输入；服务端同样忽略这些无效字段。
-  英雄装备按**头盔、鞋子两件**分开填（品质、强化 +、精通都是整数）；鞋子默认跟着头盔，单独改过就不跟了。
-  百分比支持 `8.1`、`8,1` 和 `34+34`，含糊的千分位按输入时的语言解释，切换语言不改变已填值的含义。兵数支持逗号、句点和空格的三位分组，不会把 `1,5` 当作 15。手机上自开英雄改为单列、装备强化和精通各有标签，长译文允许换行。
-- **分兵方案**：标题、队数、共派多少兵 → 「复制方案」大按钮和「调整资料」→ 每队一行（去向、盾骑弓兵数、合计）。
-  - 去最强车的那队淡淡地突出（没有最强车资格时突出第二强车）。
-  - 点队名展开英雄、合计 / 上限、游戏里的百分比。
-  - 下面是每波怎么出；要注意的提醒是黄色，一般说明是灰色；游戏里怎么设、算法说明都收在折叠里。
-  - 手机上每队两行：第一行去向，第二行三个数，和表头对齐。
-- **试算**：顶部固定读数（和推荐方案比的 ±%、伤害指数、状态、「恢复原方案」）。
-  - 宽屏时左边是伤害曲线、右边是拖动轴。拖动时浏览器马上按新数据重新分兵估算；松手后服务器精确重算（`/api/whatif`，不保存）。
-  - 下面是「试算方案」：每个数下面写着和推荐方案比的变化，「复制试算方案」复制出来的文字开头标明是试算、写了改了什么。
-  - 精确重算完成后同步显示这次方案的警告和说明（包括兵力不足时取消推荐下限）；等待新结果时隐藏旧提醒，恢复原方案后清除试算提醒。
-  - 「分兵方案」页永远是推荐方案；「调整资料」后重新生成，推荐方案和试算的起点都换成新的。
-- **伤害曲线**：盾、骑、弓各一条线 = 只改这一种兵的总数、其他不变，**每个点都重新分兵**后的伤害指数（推荐方案 = 100）。
-  - 容量满了以后，多练强的兵会换下弱的兵，所以线还会慢慢涨（v3 在这里是平的，是错的）。
-  - 线断开的地方是联盟规则切换：兵多到每队都能放够推荐的 90,000 后，开始按推荐下限分兵，估算会往下跳一截。
-  - 圆点是现在的兵数，虚线是推荐方案时的曲线；「查看数值」是数值表。估算在 `static/model.js`（`optimize / estimate / curve`），和服务器结果的差在 0.15 以内（测试里核对）。
-- **意见和建议**：页面最下面的折叠入口。成员可以留游戏名（选填）、选类型、写内容（最多 1000 字），存进管理员电脑上的数据库。
-- 右上角语言菜单支持中文、English、Español、Bahasa Indonesia、Deutsch、Русский；首次按浏览器语言选择，切换时保留当前输入和方案，不在设备上持久保存语言偏好。深色 / 浅色跟随系统设置。
-- 界面译文在 `static/locales.js`；服务端消息的前端译文在 `static/i18n.js`，动态消息通过 `_i18n` 模板参数翻译，兼容旧的中英文消息。非中文界面的英雄保留已核对的英文名称。
+Live data is in `calculator/data/store/`. Deployment control files are in `calculator/data/` and are not shared with the calculator container. Stop the service before restoring a backup or replacing the database.
 
-## 属性怎么算
-- 官方规则（出征页「!」→ 属性来源）：集结的攻击、杀伤等加成只看**发起人**。所以英雄装备、专属、领主装备、宝石、
-  大师、宠物只影响成员**自己开的车（X0）**；参加别人的车按车主属性，跟成员自己的属性无关。
-  狩猎本能是例外：它加的是成员自己的伤害点数，所有队伍都算。
-- 每个兵种：F = (1 + 攻击%)(1 + 杀伤%)(1 + 集结杀伤技能%) × 宠物，S = F ÷ 管理员的 F。
-  S 乘进 X0 那一队的伤害，再用 V7.3 模型重新分兵；属性弱的人 X0 少放兵，强的人多放。
-- **还没算进去**：自开队英雄自己的远征技能（只算了专属装备的集结技能）。要算需要每名英雄每级技能的实测数值，页面「关于算法」里写明了。
-- 每队盾兵至少 min(5,000, 盾兵总数 ÷ 队数)；兵够时参加队按联盟推荐 90,000 起放。兵不够让每队都到推荐人数时，这次不按推荐下限算，页面黄色提醒。
-- 数值表在 `stats.json`（英雄装备、专属、宝石、狩猎本能、恐怖凝视，游戏里实测），管理员的属性在 `alliance.json` 的 `stats_reference`。
-- 取整到 100 以后会再微调一次：某一步挪 100 兵能让整体多 0.005% 以上才挪（补上取整造成的损失，比如最强车被取整成 99,800）。
+For local development only, run `python3 server.py` here. It binds to loopback by default and uses no third-party Python packages. This mode has no VM/container isolation and should not be connected directly to a public tunnel.
 
-## 数据（只存在这台 Mac 上）
-- 成员每点一次「生成分兵方案」，游戏名、游戏 ID（选填）、兵力、英雄、属性和结果存进 `data/store/bear.db`；页面不显示资料保存位置或默认同意提示。
-  成员的手机、电脑上什么都不存（没有 cookie、没有本地存储）。服务器不记录 IP。试算不保存。
-- 成员识别和 v3 一样：填了游戏 ID 按 ID，没填按游戏名；同一人新的提交顶替旧的。
-- **提交口令**（选填，防冒名）：某个游戏名 / ID 第一次带口令提交时设好；之后用它提交必须带同一个口令，
-  没带或不对时**方案照常显示，但不保存**（页面黄色提示）。10 分钟内错 8 次暂停。
-  只存加盐的 PBKDF2 校验值（`member_pins` 表），不存口令本身、不写日志；忘了口令在管理页「重置口令」。
-- 管理页「身份提醒」：没填 ID、同名几人、这个 ID 用过哪些名字、已设口令。
-- 表：`submissions`（每次计算一行，input / result 是 JSON）、`marches`（每队一行：去向、英雄、盾骑弓兵数、上限）、
-  `feedback`（意见）、`member_pins`（提交口令校验值）。视图：`latest_submissions`、`latest_marches`（每人只取最新一次）。例如：
-  `sqlite3 data/store/bear.db "SELECT name, march, role_zh, heroes, inf, cav, arc FROM latest_marches ORDER BY name, idx"`
-- 管理页：成员意见、成员表（含自开系数、狩猎本能、身份提醒）、全部队伍、每人详情、英雄统计、导出 CSV、删除某人的记录、重置口令。
-  导出 CSV 时以 `= + - @` 等开头的内容前面加 `'`，Excel 打开不会当公式执行。
-- 防刷：每个来源 10 分钟内最多计算 20 次、试算 120 次、提意见 6 条；意见箱最多存 5000 条；
-  接口只收 JSON 对象（null、数组等返回 400，挡住别的网站跨站提交）；服务器内部出错时返回 500 和中文提示，不会没有回应。
+## Public trials
 
-## 改设置（保存后下一次计算就生效）
-- `alliance.json`：联盟上限、推荐下限、各档车的权重、车头名字、首位技能顺序、管理员属性 `stats_reference`、试算限速 `whatif`、页面上的数据说明 `notice_zh / notice_en`。
-- `heroes.json`：英雄资料。`offensive: null` 是还没在游戏里核实首技能的英雄，只拿来补容量、不当首位；`excl` 是专属装备数值。
-- `stats.json`：属性数值表。
+Run **`start-public-trial.command`**. It checks the isolated calculator, starts a Caddy gateway at `127.0.0.1:8788`, and publishes that gateway with a Cloudflare Quick Tunnel. The URL is written to `PUBLIC_TRIAL_URL.txt` in the repository root; **`public-trial-status.command`** shows it again. Running the launcher twice reuses a healthy tunnel.
 
-## 测试
-`python3 -m unittest discover -s tests`（约 2.5 分钟，76 项）：与原工具逐位对比、V7.3 预设重现、属性换算对战报、
-网页 model.js 与 Python 公式一致、**容量满了以后的重新分兵估算和服务器一致**（v3 的「曲线变平」测试是把错误当成了预期，已换掉）、
-盾兵最低人数和推荐下限提醒、头盔鞋子分开填、CSV 公式转义、提交口令（设好、冒名、错口令、全角、锁定、重置、数据库里没有明文）、
-异常请求（null / 数组 / 数字 / 字符串）、意见栏和服务器端到端，以及六语言检测、译文与参数完整性、历史消息兼容和语言记录；
-新增前后端数字解析一致性、逗号小数和分组、非法与极大数值、规范 JSON 数字及关闭自开时的字段隔离回归。
+Members submit feedback through **Feedback & suggestions** at the bottom of the page. Review it in the local administrator interface. Only share the member URL.
 
-安全回归还覆盖公网 / 本机后台分离、网关真实 HTTP 集成、来源头伪造、Host / Origin 校验、请求边界与 JSON 结构、连接超时及上限、限流内存上限、计算超时队列保持、数据权限和存储配额。隔离环境另实测只读根文件系统、无个人目录 / Docker socket、禁止主动外连。
+Recreating a temporary tunnel changes its URL. The tunnel uses `caffeinate -i` to prevent idle sleep, but closing the lid, manually sleeping, disconnecting, or shutting down still interrupts access. Quick Tunnels are intended for testing and have no uptime guarantee; see the [Cloudflare documentation](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/).
+
+## Security boundaries
+
+- **Public route allowlist:** Caddy exposes only the member page, explicitly listed assets, and plan/What-if/feedback endpoints. Administrator pages, APIs, and scripts return 404. Administrator credentials are stripped before proxying, and the backend independently rejects administrator access through the public gateway.
+- **Filesystem/process isolation:** the dedicated VM shares only `data/store`. The container has a read-only root filesystem, all Linux capabilities removed, `no-new-privileges`, and no Docker socket or personal directory mounts. Its UID is 0 to accommodate shared-directory mapping; this does not grant Mac administrator privileges.
+- **Network isolation:** the container uses an internal Docker network, publishes no ports, and cannot initiate external connections. A local SSH forward provides access to the calculator. Both Mac entry points bind only to `127.0.0.1`.
+- **Resource limits:** 2 CPU cores, 512 MiB memory, 128 processes/threads, 48 backend connections, a 10-second read timeout, and four queued/running calculation slots. A timed-out task retains its slot until it actually finishes.
+- **Request limits:** public dynamic requests share a budget of 180 per minute, in addition to per-source calculation, What-if, and feedback limits. Forwarded client identity is trusted only when authenticated with the private gateway key.
+- **Input boundaries:** JSON bodies are limited to 64 KiB. Duplicate keys, deep structures, non-finite numbers, invalid Unicode, ambiguous framing, cross-site submissions, and unexpected Host headers are rejected. Backend responses close their connection to avoid reinterpreting unread bodies.
+- **Storage limits:** data directories use mode 700; data and key files use mode 600. Database plus WAL is limited to 256 MiB, submissions to 20,000 records, and writes stop below 1 GiB free disk space. Results still appear with an unsaved warning when storage fails.
+
+The owner has chosen password-free member access. Anyone with a trial URL can use member routes. Limits and isolation reduce risk but cannot guarantee protection from every denial-of-service attack or unknown vulnerability. Use a separate server for sustained broad deployment. Keep the OS, runtime, Caddy, cloudflared, and base image updated. A cloned checkout does not configure the Mac firewall or disk encryption; review those host settings separately.
+
+Refresh the pinned Python base image from the repository root:
+
+```bash
+python3 calculator/isolated_runtime.py update
+```
+
+## Member workflow
+
+1. **Your info:** enter an in-game name, troop counts, march capacity without heroes, and number of marches. Game ID and a 4–12 character alphanumeric save code are optional. The code is hidden by default and can be revealed.
+2. **My heroes:** all heroes initially appear selected. Deselect heroes the member does not own. Selected eligible leaders need their first expedition skill level. Bulk filling changes only missing levels. Removing a selected own-rally hero restores its slot to Auto.
+3. **Own rally and stats:** optional, initially collapsed. Disabling the own rally hides its hero/stat fields without losing their values, submits only Hunting Instinct, and skips inactive-stat validation. Helmets and boots are entered separately; boots follow the helmet until edited independently.
+4. **March plan:** inspect destinations, troops, heroes, wave order, game percentages, and warnings. Copy the plan to share it. Editing inputs marks the displayed plan as outdated until regeneration.
+5. **What-if:** drag sliders for immediate browser estimates. Releasing a slider requests exact server recalculation without saving or changing the recommended plan. Current warnings accompany the exact result; stale warnings disappear during recalculation or reset.
+
+Percentages accept `8.1`, `8,1`, and sums such as `34+34`. Ambiguous grouping follows the input language; switching languages preserves meaning. Integer counts accept valid three-digit comma, period, or space groups. `1,5` is never interpreted as 15 troops.
+
+The damage curve replans at every point. At full capacity, stronger troops can replace weaker ones instead of incorrectly showing zero benefit. A discontinuity can occur when the recommended minimum becomes feasible and starts applying; the graph explains that rule change. The recommended plan has damage index 100.
+
+## Localization
+
+The member UI supports `en`, `zh`, `es`, `id`, `de`, and `ru`. It detects the browser language and otherwise falls back to English. Language changes preserve in-memory inputs and plans. The interface follows the system light/dark preference.
+
+Base English/Chinese UI strings live in `static/app.js`; the other four languages live in `static/locales.js`. `static/i18n.js` translates server messages using `_i18n` keys and arguments, with compatibility for older bilingual messages. Canonical hero names use English outside Chinese. Chinese translations and compatibility assertions intentionally remain in source.
+
+The administrator interface, exports, CLI output, launchers, and configuration descriptions use English.
+
+## Model assumptions and limits
+
+Stat conversion follows the configured rally-starter model: hero gear, exclusive gear, lord gear, gems, master attack, and pet gaze affect the member's own rally (X0). Joining another rally uses its starter's stats. Hunting Instinct scales the member's points across all marches.
+
+For each troop type:
+
+```text
+F = (1 + attack%) * (1 + lethality%) * (1 + rally lethality skill%) * pet multiplier
+S = member F / reference F
+```
+
+The allocator multiplies own-rally troop damage by S before replanning. Unspecified fields use the reference in `alliance.json`.
+
+**Own-rally heroes' expedition skills are not yet fully included.** Verified exclusive-equipment rally skills are included. Reliable hero-by-hero comparisons require verified skill values and further modeling.
+
+Each march reserves at least `min(5,000, total Infantry / march count)` Infantry. Joining marches target the alliance's recommended 90,000 when feasible. If the combined minimums cannot be met, the recommendation is relaxed with a warning. After rounding to hundreds, polishing transfers troops only for a model-objective improvement of roughly 0.005% or more.
+
+Damage coefficients, rally weights, ranges, and some skill values are assumptions or estimates, not an official published game formula. Use results for planning and compare with battle reports.
+
+## Data and administration
+
+Generated plans save profiles and results to `data/store/bear.db`; What-if calculations do not save. Member inputs remain in browser memory rather than persistent local storage. Administrator authentication uses session storage for its token. The backend does not log visitor IPs.
+
+Identity uses game ID when provided, otherwise the in-game name. The latest submission becomes the current profile. An optional save code protects an identity: a missing or incorrect code still produces a plan but prevents saving. Eight incorrect attempts lock the identity for ten minutes. Codes are stored only as salted PBKDF2 verifier hashes; administrators can reset them locally.
+
+Tables: `submissions`, `marches`, `member_pins`, and `feedback`. Views: `latest_submissions` and `latest_marches`. The administrator UI provides identity warnings, profiles, allocations, hero statistics, feedback status, CSV export, and deletion. CSV formula markers are escaped as text.
+
+## Configuration and tests
+
+- `alliance.json`: limits, minimums, rally tiers/weights/leaders, lead-skill ordering, reference stats, and What-if settings.
+- `heroes.json`: hero metadata. `offensive: null` means the first skill is unverified, so the hero can fill capacity but cannot lead. Portraits belong at `static/heroes/<id>.png`.
+- `stats.json`: equipment, gem, Hunting Instinct, and pet conversion tables.
+- `../bear_config.json`: the reference allocator's example inventory, constraints, and comparison plans.
+
+For isolated deployment, rerun a launcher after edits to rebuild copied files. The direct development server rereads configuration on calculation requests.
+
+Run `python3 -m unittest discover -s tests` here. The 76-test suite covers model equivalence, constraints, stat conversion, rounding, browser/server replanning, localization, input parsing, CSV injection, save codes, malformed requests, real gateway routing, resource limits, storage quotas, and file modes. Node.js and Caddy enable their integration checks.

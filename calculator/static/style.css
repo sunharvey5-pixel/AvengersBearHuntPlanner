@@ -1,5 +1,4 @@
-/* 打熊分兵计算器：成员页（body.member）和管理页（.wrap）共用这一份样式。
-   颜色：青绿色只用于主要操作；盾 / 骑 / 弓三色只用来标兵种；黄色只用于真正要注意的提示。 */
+/* Shared member-page (body.member) and administrator-page (.wrap) styles. Teal marks primary actions, troop colors identify types, and yellow marks actionable warnings. */
 :root {
   --bg: #f2f4f7;
   --surface: #ffffff;
@@ -78,13 +77,13 @@ body {
 .offscreen { position: fixed; left: -9999px; top: 0; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
-/* ---------- 通用控件 */
+/* ---------- Shared controls */
 input:not([type]), input[type="text"], input[type="number"], input[type="password"], select, textarea {
   width: 100%; min-width: 0; font: inherit; font-size: 16px; color: var(--text); background: var(--field-bg);
   border: 1px solid var(--field-line); border-radius: 9px; padding: 9px 11px; min-height: 44px;
 }
 textarea { resize: vertical; min-height: 104px; display: block; }
-/* 下拉框统一外观（Safari 原生下拉框不认高度）：自己画箭头，深浅色各一个 */
+/* Custom light/dark select arrows keep Safari controls at a consistent height. */
 select {
   -webkit-appearance: none; appearance: none; padding-right: 30px; line-height: 1.3;
   background-image: var(--chev); background-repeat: no-repeat; background-position: right 10px center; background-size: 12px 8px;
@@ -133,7 +132,7 @@ ul.callout { padding-left: 2em; }
 .tmark { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; margin-right: 6px; vertical-align: 0; }
 .tmark.inf { background: var(--inf); } .tmark.cav { background: var(--cav); } .tmark.arc { background: var(--arc); }
 
-/* 折叠区：统一的箭头 */
+/* Shared disclosure arrows. */
 details.more > summary, details.adv > summary, details.sgroup > summary {
   list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px;
 }
@@ -145,7 +144,7 @@ details.more > summary::before, details.adv > summary::before, details.sgroup > 
 details[open].more > summary::before, details[open].adv > summary::before, details[open].sgroup > summary::before { transform: rotate(45deg); }
 details.more > summary { font-weight: 600; font-size: .94rem; padding: 8px 0; color: var(--text); }
 
-/* ---------- 成员页：外框 */
+/* ---------- Member-page shell */
 .shell { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
 .apphead .headrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; padding-bottom: 4px; }
 .brand { min-width: 0; }
@@ -179,7 +178,7 @@ main.shell { padding: 0; }
   .view { --pad: 28px; border: 1px solid var(--line); border-radius: 14px; margin-top: 16px; padding-top: 8px; }
 }
 
-/* ---------- 填写页 */
+/* ---------- Profile form */
 .sec { padding: 18px 0; border-top: 1px solid var(--line); }
 form > .sec:first-child { border-top: 0; }
 .sectitle { font-size: 1.1rem; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; line-height: 1.35; }
@@ -205,13 +204,17 @@ fieldset.group > .help { margin: 0 0 10px; }
 fieldset.group > .grid + .help { margin: 6px 0 0; }
 .tfld input { border-left-width: 4px; }
 .tfld > label > span[data-i18n] { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+/* Keep troop markers beside wrapped labels and align inputs at the bottom on narrow screens. */
+.tfld > label { flex-wrap: nowrap; align-items: baseline; }
+.tfld > label > .tmark { margin-right: 0; }
+#troopSet .grid.three { align-items: end; }
 .tfld.inf input { border-left-color: var(--inf); } .tfld.cav input { border-left-color: var(--cav); } .tfld.arc input { border-left-color: var(--arc); }
 .tfld input[aria-invalid="true"] { border-left-color: var(--err); }
 .checks { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-top: 14px; }
 label.check { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; min-height: 36px; font-weight: 500; }
 label.check input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); flex: none; }
 
-/* 英雄：大小统一的卡片。整张卡片是开关按钮；选中 = 彩色头像 + 对勾，没选 = 灰色头像 + 虚线框 */
+/* Full-card hero toggles: color and a checkmark when selected; grayscale and a dashed border otherwise. */
 .minibtns { display: flex; gap: 6px; }
 .herocount { margin: 2px 0 0; font-size: .92rem; font-variant-numeric: tabular-nums; }
 .herocount .hc-main { font-weight: 700; }
@@ -263,7 +266,7 @@ details.more#capsBox { margin-top: 14px; border-top: 1px dashed var(--line); pad
 .capfld .ferr { flex-basis: 100%; }
 .capfld { flex-wrap: wrap; }
 
-/* 自开队与属性（选填，默认收起） */
+/* Own-rally heroes and stats: optional and initially collapsed. */
 details.adv { padding: 0; }
 details.adv > summary { padding: 18px 0; flex-wrap: wrap; row-gap: 2px; }
 .advtitle { font-size: 1.1rem; font-weight: 700; }
@@ -289,9 +292,9 @@ details.adv > summary { padding: 18px 0; flex-wrap: wrap; row-gap: 2px; }
 .gearfield { display: block; min-width: 0; }
 .gearfield > span { display: none; }
 .advbody label, .advbody .gearhead span, .sctitle { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
-/* 输入框至少留 96px；按钮字长（俄语、德语）放不下时，按钮换到输入框下面一行 */
+/* Reserve 88px for the input; wrap longer localized buttons underneath when needed. */
 .pin-control { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; }
-.pin-control input { flex: 1 1 96px; min-width: 0; }
+.pin-control input { flex: 1 1 88px; min-width: 0; }
 .pin-control .btn { flex: none; padding: 6px 8px; }
 .bulk-skills { display: grid; grid-template-columns: auto minmax(90px, 130px) auto; gap: 8px 12px; align-items: center; justify-content: start; margin: 10px 0; }
 .bulk-skills > label { font-size: .88rem; font-weight: 600; }
@@ -303,7 +306,7 @@ details.adv > summary { padding: 18px 0; flex-wrap: wrap; row-gap: 2px; }
 .statglobal { margin-top: 18px; padding-top: 4px; }
 .statglobal .grid.four { margin-top: 6px; }
 
-/* 提交 */
+/* Submission controls. */
 .submitzone { padding-top: 14px; border-top: 1px solid var(--line); }
 .errsum { margin: 12px 0 0; padding: 10px 14px; border: 1px solid var(--err); background: var(--err-bg); border-radius: 10px; }
 .errsum:focus-visible { outline-offset: 3px; }
@@ -327,7 +330,7 @@ details.adv > summary { padding: 18px 0; flex-wrap: wrap; row-gap: 2px; }
 .sbstatus.dirty { color: var(--text); font-weight: 600; }
 .submitbar .btn { flex: none; margin-left: auto; }
 
-/* ---------- 分兵方案 */
+/* ---------- Recommended plan */
 .planhead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 16px; padding-top: 14px; }
 .planhead h2 { font-size: 1.22rem; margin: 0; line-height: 1.3; }
 .planhead h2:focus { outline: none; }
@@ -395,7 +398,7 @@ ol.steps li, ul.tips li { margin: 5px 0; }
 .model { color: var(--muted); font-size: .88rem; margin: 4px 0 8px; }
 .towhatif { margin: 22px 0 0; }
 
-/* ---------- 试算 */
+/* ---------- What-if simulator */
 .wihead { padding-top: 14px; }
 .wihead h2 { font-size: 1.22rem; margin: 0; }
 .wihead h2:focus { outline: none; }
@@ -429,7 +432,7 @@ ol.steps li, ul.tips li { margin: 5px 0; }
 .lk.ref { border-top-width: 1px; }
 .ldot { width: 9px; height: 9px; border-radius: 50%; background: var(--text); display: inline-block; flex: none; }
 .caxes { font-size: .78rem; color: var(--muted); margin: 2px 0 6px; }
-.cplot { position: relative; touch-action: pan-y; }  /* 手机上横着划看读数，竖着划照常滚动 */
+.cplot { position: relative; touch-action: pan-y; }  /* Horizontal gestures inspect readouts; vertical gestures keep scrolling the page. */
 .cvsvg { display: block; }
 .cv-grid { stroke: var(--line); stroke-width: 1; shape-rendering: crispEdges; }
 .cv-tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
@@ -487,7 +490,7 @@ input[type="range"].r-arc { accent-color: var(--arc); }
 .sfill { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 4px; }
 .spct { text-align: right; color: var(--muted); }
 
-/* ---------- 页脚：数据说明一直显示；意见栏是低优先级的折叠入口 */
+/* ---------- Footer feedback disclosure */
 .appfoot { padding: 18px 16px 44px; color: var(--muted); font-size: .86rem; }
 details.fb > summary { color: var(--accent); font-weight: 600; font-size: .9rem; }
 details.fb[open] { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px 16px 16px; color: var(--text); }
@@ -499,14 +502,14 @@ details.fb .grid { margin-bottom: 12px; }
 .fbmsg.ok { color: var(--up); font-weight: 600; }
 .fbmsg.bad { color: var(--err); font-weight: 600; }
 
-/* ---------- 窄屏 */
+/* ---------- Narrow screens */
 @media (max-width: 640px) {
   .grid.who { grid-template-columns: 1fr 1fr; }
   .grid.who .fld[data-f="name"] { grid-column: 1 / -1; }
   .grid.four { grid-template-columns: 1fr 1fr; }
   .ph-actions { width: 100%; }
   .ph-actions #copyBtn { flex: 1 1 auto; }
-  /* 方案表：手机上每队两行。第一行队名、去向、合计占满一行（不会被挤成一字一行），第二行盾 / 骑 / 弓三个数和表头对齐 */
+  /* Mobile march rows: destination/total above three aligned troop counts. */
   .mtable, .mtable > thead, .mtable > tbody { display: block; }
   .mtable tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .mtable th, .mtable td { padding: 0 10px 0 4px; border-bottom: 0; }
@@ -551,7 +554,7 @@ details.fb .grid { margin-bottom: 12px; }
   .bulk-skills > label { grid-column: 1 / -1; }
 }
 
-/* ---------- 管理页（admin.html，外框 .wrap） */
+/* ---------- Administrator page (admin.html, .wrap shell) */
 .wrap { max-width: 760px; margin: 0 auto; padding: 0 16px 48px; }
 .wrap.wide { max-width: 1280px; }
 .wrap header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 0 10px; }
