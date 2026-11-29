@@ -1157,7 +1157,7 @@
     }
     for (const x of res.marches) {
       const hs = x.heroes.map((h) => hname(h) + (h.lead ? "*" : "")).join("+") || t("no_heroes");
-      const leaders = x.leaders ? "(" + x.leaders + ")" : "";
+      const leaders = x.leaders ? paren(x.leaders) : "";   // 和页面一致：中文全角括号，其他语言括号前留空格
       lines.push(x.name + " " + L(x.role_label) + leaders + colon() + hs + " | " +
         t("inf") + " " + fmt(x.troops.inf) + " " + t("cav") + " " + fmt(x.troops.cav) + " " + t("arc") + " " + fmt(x.troops.arc) +
         " = " + fmt(x.total));

@@ -289,8 +289,9 @@ details.adv > summary { padding: 18px 0; flex-wrap: wrap; row-gap: 2px; }
 .gearfield { display: block; min-width: 0; }
 .gearfield > span { display: none; }
 .advbody label, .advbody .gearhead span, .sctitle { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
-.pin-control { display: flex; align-items: stretch; gap: 6px; }
-.pin-control input { flex: 1; min-width: 0; }
+/* 输入框至少留 96px；按钮字长（俄语、德语）放不下时，按钮换到输入框下面一行 */
+.pin-control { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; }
+.pin-control input { flex: 1 1 96px; min-width: 0; }
 .pin-control .btn { flex: none; padding: 6px 8px; }
 .bulk-skills { display: grid; grid-template-columns: auto minmax(90px, 130px) auto; gap: 8px 12px; align-items: center; justify-content: start; margin: 10px 0; }
 .bulk-skills > label { font-size: .88rem; font-weight: 600; }
