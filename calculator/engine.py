@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """AvengersBearHuntPlanner calculation engine, using only the Python standard library.
 
-Validates member input, assigns distinct-type heroes under the configured rally rules, converts optional own-rally stats, and runs the V7.3 robust troop allocator. Joining rallies use only an eligible offensive lead skill; own-rally Auto selection preserves needed joining leaders. Capacity fillers do not contribute joining lead skills. Own-rally stat factors are member F / reference F, where F=(1+attack%)(1+lethality%)(1+rally skill%)*pet multiplier; joining rallies have S=1. The optimized plan is rounded to hundreds, polished, and returned with bilingual guidance and the browser simulation model. The fast solver preserves the reference operation order; tests compare bit-for-bit behavior when all stat factors equal 1."""
+Validates member input, assigns distinct-type heroes under the configured rally rules, converts optional own-rally stats, and runs the troop allocator: by default (alliance objective "expected", V8) the exact maximum of expected damage on a 100-troop grid; objective "robust" runs the V7.3 robust allocator. Joining rallies use an alliance-approved lead or send troops with no heroes; own-rally Auto selection preserves needed joining leaders. Capacity fillers do not contribute joining lead skills. Own-rally stat factors are member F / reference F, where F=(1+attack%)(1+lethality%)(1+rally skill%)*pet multiplier; joining rallies have S=1. The robust plan is rounded to hundreds and polished; either plan is returned with bilingual guidance and the browser simulation model. The fast solver preserves the reference operation order; tests compare bit-for-bit behavior when all stat factors equal 1."""
 import json
 import math
 import os
@@ -22,7 +22,7 @@ class InputError(ValueError):
     """Invalid member input; args[0] contains the bilingual {"zh": ..., "en": ...} message."""
 
 
-SUPPORTED_LANGUAGES = ("zh", "en", "es", "id", "de", "ru")
+SUPPORTED_LANGUAGES = ("zh", "en", "es", "id", "de", "ru", "ja", "ko", "pt", "ar")
 
 
 def language(value):
@@ -93,12 +93,13 @@ def _num(value, lo, hi, label, lang="zh"):
 
 PIECES = 2                      # Helmet and boots; gloves and armor provide health rather than damage.
 PIECE_NAME = (("头盔", "helmet"), ("鞋子", "boots"))
+HP_PIECE_NAME = (("铠甲", "armor"), ("护手", "gloves"))   # Health-only pieces: validated and saved, never used in damage.
 
 
-def parse_piece(g, hg, zh, en, k):
+def parse_piece(g, hg, zh, en, k, names=PIECE_NAME):
     """One hero gear piece: unspecified, none, epic, or legendary with integer enhancement/mastery."""
     g = g if isinstance(g, dict) else {}
-    pz, pe = PIECE_NAME[k]
+    pz, pe = names[k]
     r = str(g.get("rarity") or "").strip()
     if r in ("", "?"):
         return None
@@ -119,8 +120,8 @@ def parse_stats(raw, tables, lang="zh"):
     """Optional own-rally stats; unspecified fields become None and later use the reference."""
     st = raw if isinstance(raw, dict) else {}
     hg, gem_tab = tables["hero_gear"], tables["gems"]
-    out = {"gear": {}, "excl": {}, "lord": {}, "gems": {}}
-    gear_raw, excl_raw, lord_raw, gems_raw = (_dict(st, k) for k in ("gear", "excl", "lord", "gems"))
+    out = {"gear": {}, "gear_hp": {}, "excl": {}, "lord": {}, "gems": {}}
+    gear_raw, hp_raw, excl_raw, lord_raw, gems_raw = (_dict(st, k) for k in ("gear", "gear_hp", "excl", "lord", "gems"))
     for t in TYPES:
         zh, en = TYPE_NAME[t]
         g = gear_raw.get(t)
@@ -130,6 +131,13 @@ def parse_stats(raw, tables, lang="zh"):
             raise InputError(m(f"{zh}英雄装备要分头盔、鞋子两件填", f"{en} hero gear: enter the helmet and boots separately", key='{p0} hero gear: enter the helmet and boots separately', args={'p0': f'{en}'}))
         parsed = [parse_piece(pc, hg, zh, en, k) for k, pc in enumerate(pieces)]
         out["gear"][t] = None if all(pc is None for pc in parsed) else parsed
+        # Armor and gloves add health only. Members may record them, but fill_stats and contrib never read them.
+        g = hp_raw.get(t)
+        pieces = [None] * len(HP_PIECE_NAME) if g is None else g
+        if not isinstance(pieces, list) or len(pieces) != len(HP_PIECE_NAME):
+            raise InputError(m(f"{zh}英雄铠甲、护手要分两件填", f"{en} hero gear: enter the armor and gloves separately", key='{p0} hero gear: enter the armor and gloves separately', args={'p0': f'{en}'}))
+        parsed = [parse_piece(pc, hg, zh, en, k, HP_PIECE_NAME) for k, pc in enumerate(pieces)]
+        out["gear_hp"][t] = None if all(pc is None for pc in parsed) else parsed
 
         v = excl_raw.get(t)
         out["excl"][t] = None if _blank(v) else _int(v, 0, int(tables["exclusive"]["max_plus"]),
@@ -157,6 +165,17 @@ def parse_stats(raw, tables, lang="zh"):
     return out
 
 
+def clean_name(v):
+    """In-game name without control characters; plans and data recall share this normalization."""
+    return re.sub(r"[\x00-\x1f\x7f]", "", str(v)).strip()
+
+
+def can_lead(hero, alliance):
+    """Use the same joining-lead rule for validation, assignment, and the member form."""
+    return (hero["id"] in alliance.get("joining_leads", ())
+            and hero["s1"]["offensive"] is True and hero.get("rarity") != "R")
+
+
 def parse_input(raw, alliance, heroes, tables=None):
     if not isinstance(raw, dict):
         raise InputError(m("数据格式不对", "Bad request"))
@@ -164,7 +183,7 @@ def parse_input(raw, alliance, heroes, tables=None):
     self_rally = bool(raw.get("self_rally", True))
     by_id = {h["id"]: h for h in heroes}
     player = _dict(raw, "player")
-    name = re.sub(r"[\x00-\x1f\x7f]", "", str(player.get("name", ""))).strip()
+    name = clean_name(player.get("name", ""))
     if not 1 <= len(name) <= 32:
         raise InputError(m("请填写游戏名（1～32 个字）", "Please enter your game name (1–32 characters)"))
     gid = str(player.get("gid", "") or "").strip()
@@ -186,8 +205,9 @@ def parse_input(raw, alliance, heroes, tables=None):
         cap = _int(info.get("cap", alliance.get("default_hero_capacity", 13470)), 0, 100_000,
                    (f"{h['zh']} 增加的容量", f"{h['en']} capacity bonus"))
         s1 = 0
-        if h["s1"]["offensive"] is True and h.get("rarity") != "R":  # Only eligible lead heroes require a first-skill level.
-            v = info.get("s1")
+        v = info.get("s1")
+        # Older profiles may include levels for other offensive heroes. Keep those levels as data.
+        if can_lead(h, alliance) or (h["s1"]["offensive"] is True and v not in (None, "", "?", 0, "0")):
             if v in (None, "", "?"):
                 raise InputError(m(f"请选择 {h['zh']} 的首技能等级", f"Please choose {h['en']}'s first skill level", key="Please choose {p0}'s first skill level", args={'p0': f"{h['en']}"}))
             s1 = _int(v, 1, 5, (f"{h['zh']} 的首技能等级", f"{h['en']} first skill level"))
@@ -333,11 +353,6 @@ def plan_roles(inp, alliance):
     return roles
 
 
-def lead_ok(h, owned):
-    """Eligible joining leader: verified offensive first skill, non-R rarity, and a supplied skill level."""
-    return h["s1"]["offensive"] is True and h.get("rarity") != "R" and owned.get(h["id"], {}).get("s1", 0) >= 1
-
-
 def assign_heroes(inp, roles, alliance, heroes):
     by_id = {h["id"]: h for h in heroes}
     order = {h["id"]: i for i, h in enumerate(heroes)}
@@ -350,7 +365,7 @@ def assign_heroes(inp, roles, alliance, heroes):
     def lead_key(h):  # Higher levels first; break ties using the alliance's skill-class order.
         return (-owned[h]["s1"], rank.get(by_id[h]["s1"]["cls"], 99), order[h])
 
-    leads = sorted((h for h in owned if lead_ok(by_id[h], owned)), key=lead_key)
+    leads = sorted((h for h in owned if can_lead(by_id[h], alliance)), key=lead_key)
 
     # Honor manual own-rally choices; Auto uses x0 priority without taking required joining leaders.
     for i, r in enumerate(roles):
@@ -391,7 +406,7 @@ def assign_heroes(inp, roles, alliance, heroes):
         while inp["base"] + sum(owned[h]["cap"] for h in team[i]) < join_cap:
             have = {by_id[h]["type"] for h in team[i]}
             pool = sorted((h for h in owned if h not in used and by_id[h]["type"] not in have),
-                          key=lambda h: (lead_ok(by_id[h], owned), -owned[h]["cap"],
+                          key=lambda h: (h in leads, -owned[h]["cap"],
                                          rarity.get(by_id[h].get("rarity"), 1), order[h]))
             if not pool:
                 break
@@ -526,19 +541,31 @@ def build_model(inp, roles, team, alliance):
     # With 90,000 total troops and a 5,000 own-rally reserve, only 85,000 remain for a joining march.
     need = sum(max(w, float((mm.get("min") or {}).get("inf", 0))) for w, mm in zip(want, marches))
     lbs = list(want)
-    if need > sum(inv.values()):
+    if any(want) and need > sum(inv.values()):
         notes.append(warn("总兵力不够让每队都达到联盟推荐的人数，这次不按推荐下限算；可以考虑少出几队。",
                        "Not enough troops for every march to reach the recommended size, so that minimum is ignored; consider sending fewer marches."))
         lbs = [0.0] * n
     return cfg, marches, capacity, limit, (lbs if any(lbs) else None), notes, want
 
 
-def solve(inp, roles, team, alliance, solver=None, S=None, fast=False):
+def objective(alliance):
+    """"expected" (V8 default): maximize expected damage exactly; "robust": the V7.3 sum(probability * log(damage))."""
+    return "robust" if (alliance.get("objective") or "expected") == "robust" else "expected"
+
+
+def solve(inp, roles, team, alliance, solver=None, S=None, fast=False, sink=None):
     cfg, marches, capacity, limit, lbs, notes, want = build_model(inp, roles, team, alliance)
     try:
         lo, hi = allocator.bounds(cfg, marches, limit)
     except SystemExit as e:  # The reference allocator reports infeasibility with SystemExit.
         raise InputError(m(f"兵力和容量对不上：{e}", f"Troops and capacity don't fit: {e}", key="Troops and capacity don't fit: {p0}", args={'p0': f'{e}'}))
+    if solver is None and objective(alliance) == "expected":
+        # Exact on the 100-troop grid, so no rounding, tidying, or polishing follows; fast mode gives the same result.
+        models, scen = scenario_models(cfg, marches)
+        terms = allocator.expected_terms(models, scen, S or [{t: 1.0 for t in TYPES} for _ in marches])
+        plan = allocator.solve_expected(cfg["inventory"], limit, lo, hi, terms, int(alliance.get("round_to", 100)), lbs, sink)
+        return plan, {"capacity": capacity, "limit": limit, "lbs": lbs, "lo": lo, "notes": notes, "x": plan,
+                      "cfg": cfg, "marches": marches, "want": want, "exact": True}
     if solver is not None:
         x = solver(cfg, marches, limit, lo, hi, lbs)
     elif fast:  # Slider-release recalculation uses fewer iterations; error is about 0.03%, similar to rounding error.
@@ -718,10 +745,11 @@ def compute(raw, alliance=None, heroes=None, solver=None, fast=False, tables=Non
             slot[by_id[h]["type"]] = h
     xs = x0_stats(inp, slot, alliance, tables, by_id)
     S = [{t: (xs["S"][t] if i == self_i else 1.0) for t in TYPES} for i in range(len(roles))]
-    plan, info = solve(inp, roles, team, alliance, solver, S=S, fast=fast)
     sink = self_i if self_i >= 0 else len(roles) - 1
-    plan = tidy(plan, info["limit"], info["lo"], info["lbs"], sink, int(alliance.get("round_to", 100)))
-    plan = polish(plan, info, S, int(alliance.get("round_to", 100)))
+    plan, info = solve(inp, roles, team, alliance, solver, S=S, fast=fast, sink=sink)
+    if not info.get("exact"):
+        plan = tidy(plan, info["limit"], info["lo"], info["lbs"], sink, int(alliance.get("round_to", 100)))
+        plan = polish(plan, info, S, int(alliance.get("round_to", 100)))
     capacity, limit, notes = info["capacity"], info["limit"], info["notes"]
 
     # Self-check both game constraints and troop accounting.
@@ -733,7 +761,7 @@ def compute(raw, alliance=None, heroes=None, solver=None, fast=False, tables=Non
         seen |= set(members)
         assert sum(plan[i].values()) <= limit[i], "超过可派上限"
         if roles[i]["role"] != "self" and members:
-            assert lead_ok(by_id[members[0]], inp["owned"]), "参加队首位不合格"
+            assert can_lead(by_id[members[0]], alliance), "参加队首位不合格"
     for t in TYPES:
         assert sum(p[t] for p in plan) <= inp["inventory"][t], "超过拥有兵力"
 
@@ -758,8 +786,10 @@ def compute(raw, alliance=None, heroes=None, solver=None, fast=False, tables=Non
                        f"{sum(idle.values()):,} troops can't be sent (not enough capacity): inf {idle['inf']:,}, cav {idle['cav']:,}, arc {idle['arc']:,}.", key="{p0} troops can't be sent (not enough capacity): inf {p1}, cav {p2}, arc {p3}.", args={'p0': f'{sum(idle.values()):,}', 'p1': f"{idle['inf']:,}", 'p2': f"{idle['cav']:,}", 'p3': f"{idle['arc']:,}"}))
     bare = [x["name"] for x in out if x["role"] != "self" and not x["heroes"]]
     if bare:
-        notes.append(warn(f"{'、'.join(bare)} 没有合适的首位英雄（首技能要是进攻类、不能是蓝色英雄），所以不带英雄。",
-                       f"{', '.join(bare)}: no suitable lead hero (first skill must be offensive, and not a blue hero), so no heroes.", key='{p0}: no suitable lead hero (first skill must be offensive, and not a blue hero), so no heroes.', args={'p0': f"{', '.join(bare)}"}))
+        notes.append(warn(f"{'、'.join(bare)} 没有可用的联盟指定首位。只派士兵，三个英雄位都留空。兵数已按无英雄容量计算。",
+                          f"Send troops only in {', '.join(bare)}. All approved leads are unavailable. Leave all three hero slots empty. Troop counts use the capacity without heroes.",
+                          key="Send troops only in {p0}. All approved leads are unavailable. Leave all three hero slots empty. Troop counts use the capacity without heroes.",
+                          args={"p0": ", ".join(bare)}))
     unknown = [by_id[h] for h in inp["owned"] if by_id[h]["s1"]["offensive"] is None and by_id[h].get("rarity") != "R"]
     if unknown:
         notes.append(m(f"这些英雄的首技能还没核实，暂时只拿来补容量、不当首位：{'、'.join(h['zh'] for h in unknown)}。",
@@ -770,6 +800,8 @@ def compute(raw, alliance=None, heroes=None, solver=None, fast=False, tables=Non
     models, scen = scenario_models(info["cfg"], info["marches"])
     ref = xs["ref"]
     sim = {
+        "objective": objective(alliance),
+        "cal": [allocator.model_scale(k[0], k[1:]) for k in models],  # Expected damage: per-model calibration factors.
         "models": [list(k) for k in models],
         "scen": [[p, list(W), j] for p, W, j in scen],
         "self": self_i,
@@ -787,7 +819,8 @@ def compute(raw, alliance=None, heroes=None, solver=None, fast=False, tables=Non
         "x0": {"S": xs["S"], "A": xs["A"], "L": xs["L"], "rally": xs["rally"], "excl_ref": xs["c"]["excl_ref"]},
         "P": xs["P"],
         # Browser replanning must match build_model constraints: minimum Infantry and joining-march recommendations (want).
-        "rules": {"min_inf": int(alliance.get("min_inf_per_march", 0)), "want": list(info["want"])},
+        "rules": {"min_inf": int(alliance.get("min_inf_per_march", 0)), "join_min": int(alliance.get("join_min") or 0),
+                  "want": list(info["want"]), "grain": int(alliance.get("round_to", 100))},
     }
 
     tips = [
@@ -795,8 +828,13 @@ def compute(raw, alliance=None, heroes=None, solver=None, fast=False, tables=Non
           "Save each march as a troop preset (x0–x6), choosing to save by troop count, not by ratio. Saving by ratio fills to capacity and can exceed the alliance cap."),
         m("英雄按列出的顺序放：参加队的第一个就是首位，只有它的首技能在别人的车里生效。",
           "Place heroes in the listed order: in a joining march the first one is the lead, and only its first skill counts in someone else's rally."),
-        m(f"参加别人的集结每队最多 {alliance['join_cap']:,}，推荐 {alliance.get('join_min', 0):,} 以上；自己开车不限。按表里的数填，不要拉满。",
-          f"Joining marches: at most {alliance['join_cap']:,}, ideally {alliance.get('join_min', 0):,}+; your own rally has no cap. Type in the numbers from the table instead of maxing out.", key='Joining marches: at most {p0}, ideally {p1}+; your own rally has no cap. Type in the numbers from the table instead of maxing out.', args={'p0': f"{alliance['join_cap']:,}", 'p1': f"{alliance.get('join_min', 0):,}"}),
+        (m(f"参加别人的集结每队最多 {alliance['join_cap']:,}，推荐 {alliance.get('join_min', 0):,} 以上；自己开车不限。按表里的数填，不要拉满。",
+          f"Joining marches: at most {alliance['join_cap']:,}, ideally {alliance.get('join_min', 0):,}+; your own rally has no cap. Type in the numbers from the table instead of maxing out.", key='Joining marches: at most {p0}, ideally {p1}+; your own rally has no cap. Type in the numbers from the table instead of maxing out.', args={'p0': f"{alliance['join_cap']:,}", 'p1': f"{alliance.get('join_min', 0):,}"})
+         if alliance.get("join_min") else
+         m(f"参加别人的集结每队最多 {alliance['join_cap']:,}；自己开车只受部队容量限制。按表里的数填，不要直接拉满。",
+           f"Joining marches: at most {alliance['join_cap']:,}; your own rally is limited only by march capacity. Type in the numbers from the table instead of maxing out.",
+           key="Joining marches: at most {p0}; your own rally is limited only by march capacity. Type in the numbers from the table instead of maxing out.",
+           args={"p0": f"{alliance['join_cap']:,}"})),
         m("填好后，出征页底部的士兵比例应和表里「游戏显示」一致（按出征容量算）。",
           "After entering the numbers, the troop ratio at the bottom of the march screen should match the 'in game' percentages (they're shares of march capacity)."),
         m("兵力变了（练兵、伤兵）就重新算一次，再重新储存编组。",
@@ -808,13 +846,21 @@ def compute(raw, alliance=None, heroes=None, solver=None, fast=False, tables=Non
         "dispatch": dispatch_steps(out),
         "used": used, "idle": idle, "inventory": inp["inventory"],
         "notes": notes, "tips": tips,
-        "model": m("兵数来自 V7.3 稳健模型：在几种伤害假设下都算一遍，挑整体最稳的分法。自开队按你填的属性调整（集结只看发起人的属性，所以属性只影响自开队；没填的按管理员的数值）。"
+        "model": (m("兵数来自 V8 伤害期望模型：把几种伤害假设按概率加权，直接取估算伤害最高的分法，精确到每 100 兵（参加队不超过上限，自开队只受部队容量限制）。"
+                    "自开队按你填的属性调整（集结只看发起人的属性，所以属性只影响自开队；没填的按管理员的数值）。"
+                    "自开队英雄自己的技能还没算进伤害（只算了专属装备的集结技能），换自开队英雄或改技能等级，估算不会变。"
+                    "车头强弱、属性换算都是估计值，打完熊会按战报再调。",
+                    "Troop numbers come from the V8 expected-damage model: it weights several damage assumptions by probability and takes the split with the highest estimated damage, exact to 100 troops (joining marches stay within the cap; your own rally is limited only by march capacity). "
+                    "Your own rally is adjusted by the stats you entered (a rally uses the starter's stats, so they only affect your own rally; blanks use the admin's values). "
+                    "Your rally heroes' own skills aren't modeled yet (only exclusive-gear rally skills are), so changing those heroes or their skill levels doesn't change the estimate. "
+                    "Rally strengths and stat conversions are estimates and get recalibrated after each event.")
+                  if objective(alliance) == "expected" else m("兵数来自 V7.3 稳健模型：在几种伤害假设下都算一遍，挑整体最稳的分法。自开队按你填的属性调整（集结只看发起人的属性，所以属性只影响自开队；没填的按管理员的数值）。"
                    "自开队英雄自己的技能还没算进伤害（只算了专属装备的集结技能），换自开队英雄或改技能等级，估算不会变。"
                    "车头强弱、属性换算都是估计值，打完熊会按战报再调。",
                    "Troop numbers come from the V7.3 robust model, which picks the split that holds up best across several damage assumptions. "
                    "Your own rally is adjusted by the stats you entered (a rally uses the starter's stats, so they only affect your own rally; blanks use the admin's values). "
                    "Your rally heroes' own skills aren't modeled yet (only exclusive-gear rally skills are), so changing those heroes or their skill levels doesn't change the estimate. "
-                   "Rally strengths and stat conversions are estimates and get recalibrated after each event."),
+                   "Rally strengths and stat conversions are estimates and get recalibrated after each event.")),
         "sim": sim,
         "fast": bool(fast),
     }

@@ -4,8 +4,14 @@ import re
 import unicodedata
 
 
+# NFKC leaves Arabic-Indic digits and Arabic separators alone; read them as 0-9, ".", "," and "%".
+ARABIC = {**{0x0660 + d: str(d) for d in range(10)}, **{0x06F0 + d: str(d) for d in range(10)},
+          0x066B: ".", 0x066C: ",", 0x066A: "%", 0x060C: ","}
+
+
 def clean(value):
-    return unicodedata.normalize("NFKC", str(value if value is not None else "")).replace("−", "-").strip()
+    s = unicodedata.normalize("NFKC", str(value if value is not None else "")).translate(ARABIC)
+    return s.replace("−", "-").strip()
 
 
 def integer(value):
@@ -42,7 +48,7 @@ def decimal(value, lang="zh"):
         raise ValueError("Invalid number")
     comma, dot = s.count(","), s.count(".")
     code = re.split(r"[-_]", str(lang).lower())[0]
-    preferred = "," if code in ("es", "id", "in", "de", "ru") else "."
+    preferred = "," if code in ("es", "id", "in", "de", "ru", "pt") else "."
     mark = None
     if comma and dot:
         mark = "," if s.rfind(",") > s.rfind(".") else "."

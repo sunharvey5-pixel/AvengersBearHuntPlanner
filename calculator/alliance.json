@@ -1,20 +1,23 @@
 {
   "_description": [
     "Administrator-managed alliance settings. Changes apply to the next calculation without restarting the server.",
-    "join_cap / join_min: per-member upper limit and recommended minimum when joining rallies. Own rallies are limited only by march capacity.",
+    "join_cap / join_min: per-member upper limit and recommended minimum when joining rallies. Own rallies are limited only by march capacity. join_cap is 79000 since 2026-12-08 (alliance red line; 95000 from 2026-12-02, 100000 before). join_min 0 means no minimum (set 2026-11-29 for maximum damage; the alliance had recommended 90000).", "objective: expected (V8, default) maximizes probability-weighted damage exactly on a 100-troop grid, with each damage model calibrated to the V7.3 reference plan; robust restores the V7.3 sum(probability*log(damage)) allocator.",
     "tiers: joining rally tiers assigned in order; per_member controls marches per member in a tier. An optional tier allows members to opt out.",
     "weight / range: relative whole-rally weight (regular rally = 1) and conservative/optimistic range. These V7.3 model assumptions are not an official formula; recalibrate from battle reports.",
     "leaders: rally leader names shown in dispatch guidance.",
+    "joining_leads lists heroes the alliance accepts in the first slot of a joining march. When none is available, send troops with all three hero slots empty.",
     "lead_order: first-skill class tie-breaker for joining leaders at the same level. V7.3 ranks attack before lethality for a separate multiplier; move lethality first if the strongest rally already has many attack skills. Other classes are damage-taken, chance-damage, and damage-over-time."
   ],
   "alliance": "AVG",
   "server": 2355,
-  "join_cap": 100000,
-  "join_min": 90000,
+  "join_cap": 79000,
+  "join_min": 0,
+  "objective": "expected",
   "min_inf_per_march": 5000,
   "default_hero_capacity": 13470,
   "max_marches": 8,
   "round_to": 100,
+  "joining_leads": ["amane", "chenko", "yeonwoo", "amadeus"],
   "lead_order": ["attack", "lethality", "dmg_taken", "chance_dmg", "dot"],
   "self": {"zh": "自己开车", "en": "Your own rally", "weight": 1.4, "range": [1.0, 2.2]},
   "stats_reference": {

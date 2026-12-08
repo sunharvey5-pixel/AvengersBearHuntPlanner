@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Calculation-engine tests. Run from calculator: python3 -m unittest discover -s tests -v."""
+import itertools
 import json
 import math
 import os
@@ -19,6 +20,12 @@ T = allocator.TYPES
 ALLIANCE = engine.load_alliance()
 HEROES = engine.load_heroes()
 BY_ID = {h["id"]: h for h in HEROES}
+# Production (V8): expected-damage objective without a joining minimum. The V7.3 settings (robust objective and the
+# alliance's former 90,000 recommendation) stay selectable and keep their regression tests; MIN90 checks the minimum under V8.
+ALLIANCE_V73 = dict(ALLIANCE, objective="robust", join_cap=100000, join_min=90000)  # V7.3 was planned under the old 100,000 joining cap.
+# Scenarios written for scarce troops under the 95,000 cap (2026-12-02); at 79,000 every march is full and they no longer apply.
+ALLIANCE_95K = dict(ALLIANCE, join_cap=95000)
+ALLIANCE_MIN90 = dict(ALLIANCE, join_cap=95000, join_min=90000)  # The optional joining minimum was specified under the 95,000 cap; 90,000 cannot sit under the 79,000 cap.
 
 
 def sample_profile():
@@ -26,9 +33,9 @@ def sample_profile():
         return json.load(f)
 
 
-def check_rules(tc, raw, res):
+def check_rules(tc, raw, res, alliance=ALLIANCE):
     """Assert rules that every valid result must satisfy, regardless of input profile."""
-    inp = engine.parse_input(raw, ALLIANCE, HEROES)
+    inp = engine.parse_input(raw, alliance, HEROES)
     seen = set()
     for x in res["marches"]:
         ids = [h["id"] for h in x["heroes"]]
@@ -39,10 +46,9 @@ def check_rules(tc, raw, res):
         tc.assertLessEqual(x["total"], x["limit"])
         tc.assertTrue(all(v >= 0 for v in x["troops"].values()))
         if x["role"] != "self":
-            tc.assertLessEqual(x["limit"], ALLIANCE["join_cap"])
+            tc.assertLessEqual(x["limit"], alliance["join_cap"])
             if ids:
-                lead = BY_ID[ids[0]]
-                tc.assertTrue(lead["s1"]["offensive"] is True and lead["rarity"] != "R", f"{x['name']} 首位不合格：{lead['zh']}")
+                tc.assertIn(ids[0], {"amane", "chenko", "yeonwoo", "amadeus"}, x["name"])
                 tc.assertTrue(x["heroes"][0]["lead"])
         cap = inp["base"] + sum(inp["owned"][h]["cap"] for h in ids)
         tc.assertEqual(x["capacity"], cap)
@@ -52,8 +58,9 @@ def check_rules(tc, raw, res):
     limits = sum(x["limit"] for x in res["marches"])
     if limits >= sum(inp["inventory"].values()):
         tc.assertEqual(sum(res["idle"].values()), 0, "容量够却有兵闲置")
-    lbs = [0 if x["role"] == "self" else min(ALLIANCE["join_min"], x["limit"]) for x in res["marches"]]
-    if sum(lbs) <= sum(inp["inventory"].values()):
+    lbs = [0 if x["role"] == "self" else min(alliance["join_min"], x["limit"]) for x in res["marches"]]
+    reserve = min(alliance["min_inf_per_march"], inp["inventory"]["inf"] // len(lbs))
+    if sum(max(lb, min(x["limit"], reserve)) for x, lb in zip(res["marches"], lbs)) <= sum(inp["inventory"].values()):
         for x, lb in zip(res["marches"], lbs):
             tc.assertGreaterEqual(x["total"], lb, f"{x['name']} 低于联盟推荐")
 
@@ -62,11 +69,11 @@ class TestSolver(unittest.TestCase):
     def test_fast_solver_matches_original_and_reproduces_v73(self):
         """Match the reference solver bit for bit and reproduce the V7.3 frozen reference allocation in fixtures/reference_plan.json."""
         raw = sample_profile()
-        inp = engine.parse_input(raw, ALLIANCE, HEROES)
-        roles = engine.plan_roles(inp, ALLIANCE)
+        inp = engine.parse_input(raw, ALLIANCE_V73, HEROES)
+        roles = engine.plan_roles(inp, ALLIANCE_V73)
         v73 = [["zoe", "jabel", "marlin"], ["chenko", "saul"], ["yeonwoo", "petra", "howard"],
                ["amane", "fahd", "forrest"], ["amadeus", "hilde", "diana"], [], []]
-        cfg, marches, cap, lim, lbs, _, _ = engine.build_model(inp, roles, v73, ALLIANCE)
+        cfg, marches, cap, lim, lbs, _, _ = engine.build_model(inp, roles, v73, ALLIANCE_V73)
         lo, hi = allocator.bounds(cfg, marches, lim)
         x_old, _ = allocator.solve_robust(cfg, marches, lim, lo, hi, lbs=lbs)
         x_new = engine.robust_solve(cfg, marches, lim, lo, hi, lbs=lbs)
@@ -79,6 +86,67 @@ class TestSolver(unittest.TestCase):
 
 
 class TestMyAccount(unittest.TestCase):
+    """The reference account under the 95,000 cap it was specified with (all troops fit). Production 79,000: TestProduction79."""
+    AL = ALLIANCE_95K
+
+    @classmethod
+    def setUpClass(cls):
+        cls.raw = sample_profile()
+        cls.res, cls.inp = engine.compute(cls.raw, alliance=cls.AL)
+
+    def test_rules(self):
+        check_rules(self, self.raw, self.res, self.AL)
+
+    def test_heroes(self):
+        ms = self.res["marches"]
+        self.assertEqual([h["id"] for h in ms[0]["heroes"]], ["zoe", "jabel", "marlin"])
+        self.assertEqual(ms[1]["heroes"][0]["id"], "amane")      # Lv5 attack precedes lethality under lead_order.
+        self.assertEqual({ms[2]["heroes"][0]["id"], ms[3]["heroes"][0]["id"]}, {"chenko", "yeonwoo"})
+        self.assertEqual(ms[4]["heroes"][0]["id"], "amadeus")
+        for march in ms[5:]:
+            self.assertEqual(march["heroes"], [])
+            self.assertEqual(march["capacity"], self.inp["base"])
+            self.assertLess(march["total"], self.inp["base"])  # No joining minimum: troop-only marches are not filled to 86,000.
+        self.assertTrue(any("X5、X6" in note["zh"] and "只派士兵" in note["zh"] for note in self.res["notes"]))
+
+    def test_numbers(self):
+        """V8 rules: the own rally is limited only by march capacity; joining marches carry at most join_cap; no minimum."""
+        ms = self.res["marches"]
+        self.assertEqual(sum(self.res["idle"].values()), 0)
+        self.assertEqual(ms[0]["limit"], ms[0]["capacity"])
+        self.assertGreater(ms[0]["limit"], self.AL["join_cap"])
+        self.assertEqual(ms[0]["total"], ms[0]["limit"])  # 126,410: the own rally takes troops beyond the joining cap.
+        self.assertEqual(ms[1]["total"], self.AL["join_cap"])
+        for x in ms[1:]:
+            self.assertLessEqual(x["total"], self.AL["join_cap"])
+        uneven = [x["name"] for x in ms[1:] if any(v % 100 for v in x["troops"].values())]
+        self.assertLessEqual(len(uneven), 1, uneven)  # Sub-100 remainders: own rally first, then a single march.
+        self.assertEqual([s["zh"][:4] for s in self.res["dispatch"]][0], "每波开始")
+
+    def test_expected_damage_optimal_and_above_v73(self):
+        sim = self.res["sim"]
+        self.assertEqual(sim["objective"], "expected")
+        terms = allocator.expected_terms([tuple(k) for k in sim["models"]], [tuple(x) for x in sim["scen"]],
+                                         [dict(zip(T, row)) for row in sim["S"]])
+        roles = engine.plan_roles(self.inp, self.AL)
+        team = [[h["id"] for h in x["heroes"]] for x in self.res["marches"]]
+        cfg, marches, _, lim, lbs, _, _ = engine.build_model(self.inp, roles, team, self.AL)
+        lo, hi = allocator.bounds(cfg, marches, lim)
+        fine = allocator.solve_expected(cfg["inventory"], lim, lo, hi, terms, 1, lbs, 0)  # Exact optimum at 1-troop steps.
+        ev = allocator.expected_value([dict(x["troops"]) for x in self.res["marches"]], terms)
+        best = allocator.expected_value(fine, terms)
+        self.assertLessEqual(ev, best * (1 + 1e-12))
+        self.assertGreater(ev, best * (1 - 1e-6))  # The 100-troop plan loses less than one millionth.
+        # Compare with the V7.3 method under the same joining cap, so only the planning method differs.
+        old, _ = engine.compute(self.raw, alliance=dict(ALLIANCE_V73, join_cap=self.AL["join_cap"]))
+        self.assertEqual(old["sim"]["objective"], "robust")
+        v73 = allocator.expected_value([dict(x["troops"]) for x in old["marches"]], terms)
+        self.assertGreater(ev / v73, 1.002)  # About +0.22% at the 95,000 cap (+0.27% at the old 100,000 cap).
+
+
+class TestProduction79(unittest.TestCase):
+    """Production cap from 2026-12-08: joining marches carry at most 79,000 (below the 86,000 troop-only capacity)."""
+
     @classmethod
     def setUpClass(cls):
         cls.raw = sample_profile()
@@ -87,23 +155,42 @@ class TestMyAccount(unittest.TestCase):
     def test_rules(self):
         check_rules(self, self.raw, self.res)
 
-    def test_heroes(self):
+    def test_joining_red_line_79000(self):
+        """Every joining march carries at most 79,000; only the own rally X0 may exceed it."""
+        self.assertEqual(ALLIANCE["join_cap"], 79000)
         ms = self.res["marches"]
-        self.assertEqual([h["id"] for h in ms[0]["heroes"]], ["zoe", "jabel", "marlin"])
-        self.assertEqual(ms[1]["heroes"][0]["id"], "amane")      # Lv5 attack precedes lethality under lead_order.
-        self.assertEqual({ms[2]["heroes"][0]["id"], ms[3]["heroes"][0]["id"]}, {"chenko", "yeonwoo"})
-        self.assertEqual(ms[4]["heroes"][0]["id"], "amadeus")    # Lv4 lethality precedes Lv4 damage-taken skills.
-        self.assertEqual(ms[5]["heroes"][0]["id"], "petra")
-        self.assertEqual(ms[6]["heroes"][0]["id"], "jaeger")
-
-    def test_numbers(self):
-        ms = self.res["marches"]
-        self.assertEqual(sum(self.res["idle"].values()), 0)
+        self.assertEqual(ms[0]["role"], "self")
+        self.assertEqual(ms[0]["total"], ms[0]["capacity"])  # 126,410
         for x in ms[1:]:
-            self.assertGreaterEqual(x["total"], 90000)
-            self.assertTrue(all(v % 100 == 0 for v in x["troops"].values()), x["name"])
-        self.assertEqual(ms[1]["total"], 100000)
-        self.assertEqual([s["zh"][:4] for s in self.res["dispatch"]][0], "每波开始")
+            self.assertLessEqual(x["limit"], 79000, x["name"])
+            self.assertEqual(x["total"], 79000, x["name"])  # Troops exceed capacity, so every joining march is full.
+            self.assertEqual(sum(x["troops"].values()), 79000, x["name"])
+            self.assertFalse(any(v % 100 for v in x["troops"].values()), x["name"])  # Whole grains only.
+
+    def test_only_infantry_left_home(self):
+        """With every march full, Cavalry and Archers are all sent; only Infantry stays home, and a note says so."""
+        idle = self.res["idle"]
+        self.assertGreater(idle["inf"], 0)
+        self.assertEqual(idle["cav"], 0)
+        self.assertEqual(idle["arc"], 0)
+        self.assertTrue(any("派不出去" in n["zh"] for n in self.res["notes"]))
+
+    def test_expected_damage_optimal_and_not_below_v73(self):
+        sim = self.res["sim"]
+        terms = allocator.expected_terms([tuple(k) for k in sim["models"]], [tuple(x) for x in sim["scen"]],
+                                         [dict(zip(T, row)) for row in sim["S"]])
+        roles = engine.plan_roles(self.inp, ALLIANCE)
+        team = [[h["id"] for h in x["heroes"]] for x in self.res["marches"]]
+        cfg, marches, _, lim, lbs, _, _ = engine.build_model(self.inp, roles, team, ALLIANCE)
+        lo, hi = allocator.bounds(cfg, marches, lim)
+        fine = allocator.solve_expected(cfg["inventory"], lim, lo, hi, terms, 1, lbs, 0)
+        ev = allocator.expected_value([dict(x["troops"]) for x in self.res["marches"]], terms)
+        best = allocator.expected_value(fine, terms)
+        self.assertLessEqual(ev, best * (1 + 1e-12))
+        self.assertGreater(ev, best * (1 - 1e-6))  # The 100-troop plan loses less than one millionth.
+        old, _ = engine.compute(self.raw, alliance=dict(ALLIANCE_V73, join_cap=ALLIANCE["join_cap"]))
+        v73 = allocator.expected_value([dict(x["troops"]) for x in old["marches"]], terms)
+        self.assertGreater(ev / v73, 1.0005)  # About +0.09% at 79,000: with every march full, only the mix can differ.
 
 
 def profile(**kw):
@@ -131,14 +218,42 @@ class TestCases(unittest.TestCase):
         self.assertEqual([h["id"] for h in res["marches"][0]["heroes"]], ["chenko"])
         self.assertEqual(res["marches"][1]["heroes"][0]["id"], "amane")
 
-    def test_blue_and_unverified_heroes_never_lead(self):
-        raw = profile(heroes={"seth": {}, "forrest": {}, "edwin": {}, "olive": {}, "hilde": {}, "fahd": {}}, self_rally=False)
-        res, _ = engine.compute(raw)
+    def test_offensive_heroes_outside_the_alliance_list(self):
+        # A recalled level or ownership of an offensive hero cannot unlock a lead slot.
+        raw = profile(self_rally=False, heroes={"petra": {"s1": 5}, "jaeger": {"s1": 5}, "zoe": {}, "marlin": {}})
+        res, inp = engine.compute(raw)
+        self.assertEqual(inp["owned"]["petra"]["s1"], 5)
+        for march in res["marches"]:
+            self.assertEqual(march["heroes"], [])
+            self.assertEqual(march["limit"], raw["base_capacity"])
+            self.assertGreater(march["total"], 0)
+
+        # A non-lead hero may still fill a secondary slot behind a legal, lower-level lead.
+        raw.update(marches=2, heroes={"petra": {"s1": 5}, "jaeger": {"s1": 5}, "amadeus": {"s1": 1}})
+        res, _ = engine.compute(raw, alliance=ALLIANCE_95K)  # Needs room above one hero's 83,470; 79,000 is already full with one.
+        self.assertEqual(res["marches"][0]["heroes"][0]["id"], "amadeus")
+        self.assertGreater(len(res["marches"][0]["heroes"]), 1)
+        self.assertEqual(res["marches"][1]["heroes"], [])
+
+    def test_blue_and_unlisted_heroes_never_lead(self):
+        # Hilde's first skill raises attack (checked in-game 2026-11-29), but only the alliance list may lead.
+        raw = profile(heroes={"seth": {}, "forrest": {}, "edwin": {}, "olive": {}, "hilde": {"s1": 1}, "fahd": {}},
+                      self_rally=False)
+        res, inp = engine.compute(raw)
         check_rules(self, raw, res)
+        self.assertEqual(inp["owned"]["hilde"]["s1"], 1)
         self.assertTrue(all(not x["heroes"] for x in res["marches"]))
         text = " ".join(n["zh"] for n in res["notes"])
-        self.assertIn("没有合适的首位英雄", text)
-        self.assertIn("希尔德", text)
+        self.assertIn("没有可用的联盟指定首位", text)
+        self.assertNotIn("还没核实", text)
+
+    def test_every_first_skill_checked_in_game(self):
+        # The member form tags heroes with an unverified first skill; the catalog must not contain any.
+        for h in HEROES:
+            self.assertTrue(h["s1"]["verified"], h["id"])
+            self.assertIn(h["s1"]["offensive"], (True, False), h["id"])
+        self.assertEqual(sorted(h["id"] for h in HEROES if engine.can_lead(h, ALLIANCE)),
+                         sorted(ALLIANCE["joining_leads"]))
 
     def test_no_top_access_and_no_self(self):
         raw = profile(top_access=False, self_rally=False, marches=5, heroes={"chenko": {"s1": 4}})
@@ -157,9 +272,12 @@ class TestCases(unittest.TestCase):
 
     def test_not_enough_troops_for_recommendation(self):
         raw = profile(inventory={"inf": 60000, "cav": 50000, "arc": 40000}, marches=6)
-        res, _ = engine.compute(raw)
-        check_rules(self, raw, res)
+        res, _ = engine.compute(raw, alliance=ALLIANCE_MIN90)
+        check_rules(self, raw, res, ALLIANCE_MIN90)
         self.assertIn("总兵力不够", " ".join(n["zh"] for n in res["notes"]))
+        res, _ = engine.compute(raw)  # V8 default: no recommendation, so nothing to relax or warn about.
+        check_rules(self, raw, res)
+        self.assertNotIn("总兵力不够", " ".join(n["zh"] for n in res["notes"]))
 
     def test_zero_of_one_type(self):
         raw = profile(inventory={"inf": 0, "cav": 150000, "arc": 150000}, marches=3)
@@ -280,12 +398,13 @@ class TestStats(unittest.TestCase):
     def test_weaker_rally_gets_fewer_troops(self):
         raw = sample_profile()
         raw["stats"] = {"gems": {t: [1] * 6 for t in T}, "lord": {t: 30 for t in T}, "excl": {"arc": 0}, "gaze": 0}
-        res, _ = engine.compute(raw)
-        check_rules(self, raw, res)
+        res, _ = engine.compute(raw, alliance=ALLIANCE_95K)
+        check_rules(self, raw, res, ALLIANCE_95K)
         S = res["sim"]["S"][0]
         self.assertTrue(all(s < 1 for s in S))
         self.assertTrue(all(s == 1.0 for row in res["sim"]["S"][1:] for s in row))  # Joining rallies are unaffected.
-        self.assertLess(res["marches"][0]["total"], self.base["marches"][0]["total"])
+        base, _ = engine.compute(sample_profile(), alliance=ALLIANCE_95K)  # Scarce troops: 95,000 scenario.
+        self.assertLess(res["marches"][0]["total"], base["marches"][0]["total"])
 
     def test_stronger_rally_gets_more_troops(self):
         raw = sample_profile()
@@ -293,10 +412,25 @@ class TestStats(unittest.TestCase):
         st["gems"] = {t: [8] * 6 for t in T}
         st["excl"] = {"inf": 10, "cav": 10, "arc": 10}
         raw["stats"] = st
-        res, _ = engine.compute(raw)
-        check_rules(self, raw, res)
+        res, _ = engine.compute(raw, alliance=ALLIANCE_95K)
+        check_rules(self, raw, res, ALLIANCE_95K)
         self.assertTrue(all(s > 1 for s in res["sim"]["S"][0]))
-        self.assertGreater(res["marches"][0]["total"], self.base["marches"][0]["total"])
+        self.assertEqual(res["marches"][0]["total"], res["marches"][0]["limit"])  # Already full with reference stats; stays full.
+        # Where the own rally is not full, stronger stats move more troops into it.
+        weak = {"gems": {t: [1] * 6 for t in T}, "lord": {t: 30 for t in T}, "excl": {"arc": 0}, "gaze": 0}
+        better = json.loads(json.dumps(weak))
+        better["lord"] = {t: 45 for t in T}
+        out = []
+        for st in (weak, better):
+            raw = sample_profile()
+            raw["stats"] = st
+            r, _ = engine.compute(raw, alliance=ALLIANCE_95K)
+            check_rules(self, raw, r, ALLIANCE_95K)
+            self.assertLess(r["marches"][0]["total"], r["marches"][0]["limit"])
+            self.assertFalse([x["name"] for x in r["marches"][1:] if any(v % 100 for v in x["troops"].values())])
+            out.append(r)
+        self.assertTrue(all(b > a for a, b in zip(out[0]["sim"]["S"][0], out[1]["sim"]["S"][0])))
+        self.assertGreater(out[1]["marches"][0]["total"], out[0]["marches"][0]["total"])
 
     def test_hunting_instinct_only_scales(self):
         raw = sample_profile()
@@ -340,9 +474,10 @@ class TestStats(unittest.TestCase):
         raw = sample_profile()
         raw["stats"] = {"gear": {"arc": {"rarity": "epic", "plus": 50}}, "excl": {"arc": 3}, "lord": {"arc": 34},
                         "gems": {"arc": [2, 2, 2, 2, 2, 0]}, "hunt": 5}
-        res, _ = engine.compute(raw)
-        check_rules(self, raw, res)
-        self.assertEqual(res["marches"][1]["total"], 100000)
+        for alliance in (ALLIANCE_V73, ALLIANCE):  # Polishing applies to the robust objective; V8 is exact on the grid.
+            res, _ = engine.compute(raw, alliance=alliance)
+            check_rules(self, raw, res, alliance)
+            self.assertEqual(res["marches"][1]["total"], alliance["join_cap"])
 
 
 class TestJsModel(unittest.TestCase):
@@ -396,6 +531,28 @@ class TestJsModel(unittest.TestCase):
             self.assertAlmostEqual(d / sum(W[i] * per[j][i] for i in range(len(troops))), 1.0, places=12)
 
 
+    def test_js_exact_planner_matches_server(self):
+        """The browser replans with the same exact V8 planner, so it reproduces server plans troop for troop."""
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("没有 node")
+        cases = []
+        for kw in ({}, {"inventory": {"inf": 60000, "cav": 50000, "arc": 40000}}, {"marches": 4},
+                   {"stats": {"gems": {t: [1] * 6 for t in T}, "lord": {t: 30 for t in T}, "excl": {"arc": 0}, "gaze": 0}}):
+            raw = sample_profile()
+            raw.update(kw)
+            for alliance in (ALLIANCE, ALLIANCE_MIN90):
+                res, _ = engine.compute(raw, alliance=alliance)
+                cases.append({"sim": res["sim"], "plan": [[x["troops"][t] for t in T] for x in res["marches"]]})
+        script = ("const BM = require(process.argv[1]); const inp = JSON.parse(require('fs').readFileSync(0, 'utf8'));"
+                  "console.log(JSON.stringify(inp.map((c) => BM.optimize(c.sim, c.sim.inventory, c.sim.S, c.plan).plan)));")
+        p = subprocess.run([node, "-e", script, os.path.join(ROOT, "static", "model.js")], input=json.dumps(cases),
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        for k, (c, got) in enumerate(zip(cases, json.loads(p.stdout))):
+            self.assertEqual(got, c["plan"], k)
+
+
 class TestReplan(unittest.TestCase):
     """Browser estimate/curve replanning must agree with the server, including replacing weak troops at full capacity rather than filling empty slots only."""
 
@@ -409,15 +566,17 @@ class TestReplan(unittest.TestCase):
         "  out.cases.push({ page: 100 * BM.estimate(A, c.inv, Sm, P).r,"
         "                   server: 100 * BM.ratio(s0, BM.dvals(c.sim, c.plan, c.sim.S), d0, c.sim.P, s0.P) }); }"
         "for (const t of BM.TYPES) { const xs = []; for (let x = 0; x <= s0.inventory[t] + 120000; x += 5000) xs.push(x);"
-        "  out.curves[t] = { xs, ys: BM.curve(A, s0.inventory, s0.S, s0.P, t, xs),"
-        "                    lbs: xs.map((x) => BM.limits(s0, Object.assign({}, s0.inventory, { [t]: x })).lbs ? 1 : 0) }; }"
+        "  const start = BM.curveMinimum(BM.curveRequirements(s0), s0.inventory, t);"
+        "  if (Number.isFinite(start)) xs.push(Math.max(0,start-1),start,start+1);"
+        "  const grid = [...new Set(xs)].sort((a,b)=>a-b);"
+        "  out.curves[t] = { xs: grid, ys: BM.curve(A, s0.inventory, s0.S, s0.P, t, grid) }; }"
         "console.log(JSON.stringify(out));")
 
-    def run_cases(self, raw, changes, base=None):
+    def run_cases(self, raw, changes, base=None, alliance=ALLIANCE):
         node = shutil.which("node")
         if not node:
             self.skipTest("没有 node")
-        base = base or engine.compute(raw)[0]
+        base = base or engine.compute(raw, alliance=alliance)[0]
         cases = []
         for ch in changes:
             rr = json.loads(json.dumps(raw))
@@ -427,7 +586,7 @@ class TestReplan(unittest.TestCase):
                 rr["inventory"][t] = v
             if "stats" in ch:
                 rr["stats"] = ch["stats"]
-            res, _ = engine.compute(rr)
+            res, _ = engine.compute(rr, alliance=alliance)
             cases.append({"inv": res["sim"]["inventory"], "sim": res["sim"], "eff": res["sim"]["eff"] if "stats" in ch else None,
                           "plan": [[x["troops"][t] for t in T] for x in res["marches"]]})
         plan = [[x["troops"][t] for t in T] for x in base["marches"]]
@@ -441,29 +600,32 @@ class TestReplan(unittest.TestCase):
         for ch, c in zip(changes, out["cases"]):
             self.assertLess(abs(c["page"] - c["server"]), tol, f"{ch}: 网页 {c['page']:.3f}，服务器 {c['server']:.3f}")
 
-    def check_curves(self, raw, base, out):
-        """Within one rule regime, adding troops must not reduce replanned damage. At the feasibility threshold, applying the recommended minimum can cause a rule-driven drop; server and browser must agree and the graph must break the curve there."""
-        self.assertEqual(out["at"], 100)  # The recommended point is exactly 100 using the server plan.
-        jumps = []
-        for t in T:
-            c = out["curves"][t]
-            xs, ys, lbs = c["xs"], c["ys"], c["lbs"]
-            self.assertLess(ys[0], 100)
-            for k in range(1, len(xs)):
-                if lbs[k] == lbs[k - 1]:
-                    self.assertGreaterEqual(ys[k], ys[k - 1] - 0.02, f"{t} 曲线在 {xs[k - 1]}→{xs[k]}：兵多了伤害反而少")
-                else:
-                    jumps += [(t, xs[k - 1], ys[k - 1]), (t, xs[k], ys[k])]
-        if jumps:
-            _, chk = self.run_cases(raw, [{"set": {t: x}} for t, x, _ in jumps], base)
-            for (t, x, y), c in zip(jumps, chk["cases"]):
-                self.assertLess(abs(y - c["server"]), 0.15, f"{t}={x}：曲线 {y:.3f}，服务器 {c['server']:.3f}")
-        return jumps
+    def check_curves(self, base, out, alliance=ALLIANCE):
+        """Only plot points satisfying both fixed minimums, including the exact first feasible integer."""
+        self.assertEqual(out["at"], 100)
+        sim = base["sim"]
+        count = len(sim["limit"])
+        reserve = count * alliance["min_inf_per_march"]
+        floors = [max(alliance["min_inf_per_march"], 0 if i == sim["self"] else alliance["join_min"])
+                  for i in range(count)]
+        capacity_ok = all(cap >= floor for cap, floor in zip(sim["limit"], floors))
+        for t, line in out["curves"].items():
+            previous = None
+            for x, y in zip(line["xs"], line["ys"]):
+                inv = dict(sim["inventory"], **{t: x})
+                feasible = capacity_ok and inv["inf"] >= reserve and sum(inv.values()) >= sum(floors)
+                if not feasible:
+                    self.assertIsNone(y, (t, x))
+                    continue
+                self.assertIsNotNone(y, (t, x))
+                if previous is not None:
+                    self.assertGreaterEqual(y, previous - 0.02, (t, x))
+                previous = y
 
     def test_full_capacity(self):
         """Six full marches must replace weaker troops when adding Archers; additional already-idle Infantry has no benefit."""
         raw = sample_profile()
-        raw["marches"] = 6
+        raw.update(marches=6, base_capacity=90000)  # The troop-only march must be eligible for strict curves.
         changes = [{"inv": {"arc": 10000}}, {"inv": {"arc": 30000}}, {"inv": {"cav": 10000}},
                    {"inv": {"inf": 10000}}, {"inv": {"arc": -30000}}]
         base, out = self.run_cases(raw, changes)
@@ -471,20 +633,64 @@ class TestReplan(unittest.TestCase):
         self.check_close(out, changes)
         self.assertGreater(out["cases"][0]["page"], 100.5)                 # Previously this incorrectly remained at 100 (no benefit).
         self.assertLess(abs(out["cases"][3]["page"] - 100), 0.05)            # Already-idle Infantry correctly adds no benefit.
-        jumps = self.check_curves(raw, base, out)
-        self.assertIn("inf", [j[0] for j in jumps])                          # With only about 20,000 Infantry, the recommended minimum is relaxed.
+        self.check_curves(base, out)
         arc = out["curves"]["arc"]
         x0 = base["sim"]["inventory"]["arc"]
         beyond = [y for x, y in zip(arc["xs"], arc["ys"]) if x > x0 + 20000]
         self.assertGreater(beyond[0], 100.5)                                 # The Archer curve must continue increasing beyond the current count.
 
     def test_room_left(self):
-        raw = sample_profile()  # Seven marches still have spare capacity.
+        raw = sample_profile()
+        raw["base_capacity"] = 90000  # Seven marches with spare capacity and eligible troop-only marches.
         changes = [{"inv": {"inf": -30000}}, {"inv": {"cav": 10000}}, {"inv": {"arc": 30000}},
                    {"stats": {"gems": {"arc": [9] * 6}, "hunt": "8"}}]
         base, out = self.run_cases(raw, changes)
         self.check_close(out, changes)
-        self.check_curves(raw, base, out)
+        self.check_curves(base, out)
+
+    def test_seven_march_training_thresholds(self):
+        raw = sample_profile()
+        raw["base_capacity"] = 90000  # Both troop-only marches meet the strict chart minimum.
+        raw["inventory"] = {"inf": 216843, "cav": 218376, "arc": 217075}
+        starts = {"inf": 109549, "cav": 111082, "arc": 109781}
+        changes = [{"set": {t: x}} for t, x in starts.items()]
+        base, out = self.run_cases(raw, changes, alliance=ALLIANCE_MIN90)
+        self.check_curves(base, out, ALLIANCE_MIN90)
+        for (t, start), case in zip(starts.items(), out["cases"]):
+            line = dict(zip(out["curves"][t]["xs"], out["curves"][t]["ys"]))
+            self.assertIsNone(line[start - 1])
+            self.assertAlmostEqual(line[start], case["server"], delta=0.15)
+
+    def test_seven_march_thresholds_without_join_minimum(self):
+        """V8 default: only the 5,000-per-march Infantry reserve limits the curves."""
+        raw = sample_profile()
+        raw["inventory"] = {"inf": 216843, "cav": 218376, "arc": 217075}
+        base, out = self.run_cases(raw, [{"set": {"inf": 35000}}])
+        self.check_curves(base, out)
+        line = dict(zip(out["curves"]["inf"]["xs"], out["curves"]["inf"]["ys"]))
+        self.assertIsNone(line[34999])
+        self.assertAlmostEqual(line[35000], out["cases"][0]["server"], delta=0.15)
+        for t in ("cav", "arc"):
+            self.assertIsNotNone(out["curves"][t]["ys"][0])  # Zero Cavalry or Archers can still be planned.
+
+    def test_join_capacity_below_minimum(self):
+        raw = sample_profile()
+        raw.update(marches=1, self_rally=False, heroes={}, x0={})
+        base, out = self.run_cases(raw, [], alliance=ALLIANCE_MIN90)
+        self.assertLess(base["marches"][0]["limit"], ALLIANCE_MIN90["join_min"])
+        for line in out["curves"].values():
+            self.assertTrue(all(y is None for y in line["ys"]))
+
+    def test_own_rally_only_requires_infantry(self):
+        raw = sample_profile()
+        raw.update(marches=1, inventory={"inf": 4999, "cav": 2000, "arc": 1000})
+        base, out = self.run_cases(raw, [])
+        self.check_curves(base, out)
+        line = dict(zip(out["curves"]["inf"]["xs"], out["curves"]["inf"]["ys"]))
+        self.assertIsNone(line[4999])
+        self.assertGreater(line[5000], 0)
+        for t in ("cav", "arc"):
+            self.assertTrue(all(y is None for y in out["curves"][t]["ys"]))
 
 
 class TestMinimums(unittest.TestCase):
@@ -493,15 +699,54 @@ class TestMinimums(unittest.TestCase):
     def test_self_rally_minimum_counts(self):
         raw = sample_profile()
         raw["inventory"], raw["marches"] = {"inf": 30000, "cav": 30000, "arc": 30000}, 2
-        res, _ = engine.compute(raw)  # Reserving 5,000 Infantry for the own rally leaves the joining march below 90,000.
+        res, _ = engine.compute(raw, alliance=ALLIANCE_MIN90)  # Reserving 5,000 Infantry for the own rally leaves the joining march below 90,000.
         self.assertTrue(any("推荐的人数" in n["zh"] for n in res["notes"]))
 
     def test_enough_troops_keeps_minimum(self):
         raw = sample_profile()
         raw["inventory"], raw["marches"] = {"inf": 40000, "cav": 30000, "arc": 30000}, 2
-        res, _ = engine.compute(raw)
+        res, _ = engine.compute(raw, alliance=ALLIANCE_MIN90)  # The V8 solver honors a configured minimum.
         self.assertFalse(any("推荐的人数" in n["zh"] for n in res["notes"]))
         self.assertGreaterEqual(res["marches"][1]["total"], 90000)
+
+
+class TestExpectedSolver(unittest.TestCase):
+    """V8 exact solver agrees with brute force (bounds, capacities, inventory, and rewarded minimums)."""
+
+    def test_matches_brute_force(self):
+        rnd = random.Random(8)
+        checked = 0
+        for _ in range(150):
+            M = rnd.choice([2, 3])
+            inv = {t: rnd.randint(0, 5) for t in T}
+            caps = [rnd.randint(0, 7) for _ in range(M)]
+            lo = [{t: 0 for t in T} for _ in range(M)]
+            for i in range(M):
+                lo[i][rnd.choice(T)] = min(rnd.randint(0, 1), caps[i])
+            if any(sum(lo[i][t] for i in range(M)) > inv[t] for t in T):
+                continue
+            hi = [{t: min(caps[i], rnd.randint(lo[i][t], 6)) for t in T} for i in range(M)]
+            terms = [{t: sorted((a, rnd.uniform(0.01, 2.0)) for a in rnd.sample([0.5, 1.0], rnd.randint(1, 2))) for t in T}
+                     for _ in range(M)]
+            lbs = [rnd.randint(0, caps[i]) for i in range(M)] if rnd.random() < 0.4 else None
+            best = None
+            for combo in itertools.product(*[range(lo[i][t], hi[i][t] + 1) for i in range(M) for t in T]):
+                plan = [{t: combo[3 * i + j] for j, t in enumerate(T)} for i in range(M)]
+                if any(sum(plan[i].values()) > caps[i] for i in range(M)) or any(sum(r[t] for r in plan) > inv[t] for t in T):
+                    continue
+                key = (sum(min(sum(plan[i].values()), lbs[i]) for i in range(M)) if lbs else 0,
+                       allocator.expected_value(plan, terms))
+                best = key if best is None or key > best else best
+            if best is None:
+                continue
+            got = allocator.solve_expected(inv, caps, lo, hi, terms, grain=1, lbs=lbs)
+            self.assertTrue(all(lo[i][t] <= got[i][t] <= hi[i][t] for i in range(M) for t in T))
+            self.assertTrue(all(sum(got[i].values()) <= caps[i] for i in range(M)))
+            self.assertTrue(all(sum(r[t] for r in got) <= inv[t] for t in T))
+            self.assertEqual(sum(min(sum(got[i].values()), lbs[i]) for i in range(M)) if lbs else 0, best[0])
+            self.assertAlmostEqual(allocator.expected_value(got, terms), best[1], places=12)
+            checked += 1
+        self.assertGreater(checked, 100)
 
 
 class TestGearPieces(unittest.TestCase):
@@ -537,6 +782,37 @@ class TestGearPieces(unittest.TestCase):
             with self.assertRaises(engine.InputError):
                 engine.parse_stats({"gear": {"arc": gear}}, TABLES)
 
+
+class TestHealthGear(unittest.TestCase):
+    """Armor and gloves only add health: members can record them, but they never change the plan or the damage."""
+    HP = [{"rarity": "legend", "plus": "80", "mastery": "6"}, {"rarity": "none"}]
+
+    @classmethod
+    def without_hp(cls, x):
+        if isinstance(x, dict):
+            return {k: cls.without_hp(v) for k, v in x.items() if k != "gear_hp"}
+        if isinstance(x, list):
+            return [cls.without_hp(v) for v in x]
+        return x
+
+    def test_parsed_and_kept_separately(self):
+        st = engine.parse_stats({"gear_hp": {"inf": self.HP}}, TABLES)
+        self.assertEqual(st["gear_hp"]["inf"], [{"rarity": "legend", "plus": 80, "mastery": 6}, {"rarity": "none", "plus": 0, "mastery": 0}])
+        self.assertIsNone(st["gear_hp"]["cav"])
+        self.assertIsNone(st["gear"]["inf"], "铠甲、护手不能混进头盔、鞋子")
+
+    def test_plan_and_damage_unchanged(self):
+        base, _ = engine.compute(sample_profile())
+        raw = sample_profile()
+        raw.setdefault("stats", {})["gear_hp"] = {t: self.HP for t in T}
+        res, inp = engine.compute(raw)
+        self.assertEqual(inp["stats"]["gear_hp"]["arc"][0]["plus"], 80)
+        self.assertEqual(self.without_hp(res), self.without_hp(base))
+
+    def test_bad_input_rejected(self):
+        for bad in ([{"rarity": "epic", "plus": 9999}, None], [{"rarity": "mythic"}, None], [{"rarity": "epic"}], {"rarity": "epic"}):
+            with self.subTest(bad=bad), self.assertRaises(engine.InputError):
+                engine.parse_stats({"gear_hp": {"cav": bad}}, TABLES)
 
 if __name__ == "__main__":
     unittest.main()

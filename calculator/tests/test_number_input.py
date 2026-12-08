@@ -32,7 +32,7 @@ class TestNumberInput(unittest.TestCase):
                   ["8,1%", "ru"], ["1.234,5", "de"], ["1,234.5", "en"],
                   ["1\u202f234,5", "ru"], ["1,234", "en"], ["1,234", "de"],
                   [8.1, "de"], ["", "id"], [None, "zh"]]
-        expected = [8.1] * 12 + [68, 69, 68, 8.1, 1234.5, 1234.5, 1234.5, 1234, 1.234, 8.1, "", ""]
+        expected = [8.1] * (2 * len(engine.SUPPORTED_LANGUAGES)) + [68, 69, 68, 8.1, 1234.5, 1234.5, 1234.5, 1234, 1.234, 8.1, "", ""]
         self.assertEqual(self.js("sum", cases), expected)
         self.assertEqual([number_input.sum_number(value, lang) for value, lang in cases], expected)
 
@@ -56,9 +56,19 @@ class TestNumberInput(unittest.TestCase):
         node = shutil.which("node")
         if not node:
             self.skipTest("Node.js is needed for Intl formatting")
-        code = "const N=require('./static/numbers.js');const out=[];for(const lang of ['zh-CN','en-US','es-ES','id-ID','de-DE','ru-RU'])for(const n of [0,1000,86000,214678,5000000])out.push(N.integer(n.toLocaleString(lang)));console.log(JSON.stringify(out));"
+        langs = ['zh-CN', 'en-US', 'es-ES', 'id-ID', 'de-DE', 'ru-RU', 'ja-JP', 'ko-KR', 'pt-BR', 'ar-u-nu-latn', 'ar-EG-u-nu-arab']
+        code = "const N=require('./static/numbers.js');const out=[];for(const lang of " + json.dumps(langs) + ")for(const n of [0,1000,86000,214678,5000000])out.push(N.integer(n.toLocaleString(lang)));console.log(JSON.stringify(out));"
         out = subprocess.run([node, "-e", code], cwd=ROOT, capture_output=True, text=True, check=True)
-        self.assertEqual(json.loads(out.stdout), [str(n) for n in [0, 1000, 86000, 214678, 5000000]] * 6)
+        self.assertEqual(json.loads(out.stdout), [str(n) for n in [0, 1000, 86000, 214678, 5000000]] * len(langs))
+
+    def test_arabic_digits_and_portuguese_decimals(self):
+        cases = [["١٢٦٬٤١٠", "ar"], ["۸۶۰۰۰", "ar"], ["٨٫١٪", "ar"], ["٣٤+٣٤", "ar"], ["126،410", "ar"], ["8.1", "ar"],
+                 ["8,1", "pt"], ["1.234,5", "pt"], ["126.410", "pt"], ["8,1%", "pt"]]
+        expected = [126410, 86000, 8.1, 68, 126410, 8.1, 8.1, 1234.5, 126410, 8.1]
+        self.assertEqual(self.js("sum", cases), expected)
+        self.assertEqual([number_input.sum_number(value, lang) for value, lang in cases], expected)
+        self.assertEqual(self.js("integer", [["١٢٦٬٤١٠"], ["٨٫١"]]), ["126410", None])
+        self.assertEqual([number_input.integer("١٢٦٬٤١٠"), number_input.integer("٨٫١")], ["126410", None])
 
     def test_cross_runtime_fraction_examples(self):
         rng = random.Random(1129)
@@ -66,7 +76,7 @@ class TestNumberInput(unittest.TestCase):
         for _ in range(100):
             value = f"{rng.randrange(300)}.{rng.randrange(1000):03}"
             lang = rng.choice(engine.SUPPORTED_LANGUAGES)
-            if lang in ("es", "id", "de", "ru"):
+            if lang in ("es", "id", "de", "ru", "pt"):
                 value = value.replace(".", ",")
             cases.append([value, lang])
         js = self.js("sum", cases)

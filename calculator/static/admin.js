@@ -1,7 +1,8 @@
 "use strict";
 (() => {
   const KEY = "bearcalc.admin";
-  const LANG_NAMES = { zh: "Chinese", en: "English", es: "Spanish", id: "Indonesian", de: "German", ru: "Russian" };
+  const LANG_NAMES = { zh: "Chinese", en: "English", es: "Spanish", id: "Indonesian", de: "German", ru: "Russian",
+    ja: "Japanese", ko: "Korean", pt: "Portuguese", ar: "Arabic" };
   const TYPE_NAMES = { inf: "Infantry", cav: "Cavalry", arc: "Archers" };
   let token = "";
   let roles = { self: "Your own rally", top: "Strongest rally", second: "2nd strongest rally", early: "Regular rally (join early)", late: "Regular rally (fill-in)" };
@@ -171,11 +172,11 @@
     if (g.rarity === "none") return "None";
     return RARITY[g.rarity] + " +" + g.plus + (g.rarity === "legend" ? " Mastery " + g.mastery : "");
   }
-  function gearText(g) {
+  function gearText(g, names = ["Helmet", "Boots"]) {
     if (!g) return "—";
     if (!Array.isArray(g)) return pieceText(g);
     const [a, b] = [g[0] || null, g[1] || null];
-    return JSON.stringify(a) === JSON.stringify(b) ? pieceText(a) : "Helmet " + pieceText(a) + "; Boots " + pieceText(b);
+    return JSON.stringify(a) === JSON.stringify(b) ? pieceText(a) : names[0] + " " + pieceText(a) + "; " + names[1] + " " + pieceText(b);
   }
 
   // Keep ID/name identity semantics; flag shared names and name changes for review.
@@ -220,10 +221,11 @@
     const v = (x) => (x === null || x === undefined ? "—" : x);
     const rows = TYPES.map((t) => {
       const gear = gearText(st.gear && st.gear[t]);
+      const hp = gearText(st.gear_hp && st.gear_hp[t], ["Armor", "Gloves"]);   // Recorded only; not part of damage.
       const gems = st.gems && st.gems[t] ? st.gems[t].join(" ") : "—";
       const A = x0 && x0.A ? x0.A[t].toFixed(1) + "%" : "—";
       const L = x0 && x0.L ? x0.L[t].toFixed(1) + "%" : "—";
-      return el("tr", {}, el("td", { text: TYPE_NAMES[t] }), el("td", { text: gear }), el("td", { text: v(st.excl && st.excl[t]) }),
+      return el("tr", {}, el("td", { text: TYPE_NAMES[t] }), el("td", { text: gear }), el("td", { text: hp }), el("td", { text: v(st.excl && st.excl[t]) }),
         el("td", { class: "num", text: v(st.lord && st.lord[t]) }), el("td", { text: gems }),
         el("td", { class: "num", text: A }), el("td", { class: "num", text: L }),
         el("td", { class: "num", text: x0 && x0.has_self ? x0.S[t].toFixed(3) : "—" }));
@@ -235,8 +237,8 @@
       (st.hunt === null || st.hunt === undefined ? "—" : "Lv" + st.hunt) + " · Terrifying Gaze " + (st.gaze === null || st.gaze === undefined ? "—" : "Lv" + st.gaze) +
       (x0 && x0.rally ? " · Rally lethality skill +" + x0.rally + "%" : "") }));
     wrap.append(el("div", { class: "tablewrap" }, el("table", {},
-      el("thead", {}, el("tr", {}, ["Troop type", "Helmet / boots", "Exclusive", "Lord gear attack", "Gems", "Total attack", "Total lethality", "Factor"]
-        .map((h, i) => el("th", { class: i === 3 || i >= 5 ? "num" : null, text: h })))),
+      el("thead", {}, el("tr", {}, ["Troop type", "Helmet / boots", "Armor / gloves (not scored)", "Exclusive", "Lord gear attack", "Gems", "Total attack", "Total lethality", "Factor"]
+        .map((h, i) => el("th", { class: i === 4 || i >= 6 ? "num" : null, text: h })))),
       el("tbody", {}, rows))));
     return wrap;
   }

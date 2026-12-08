@@ -1,6 +1,6 @@
 # AvengersBearHuntPlanner — Operator and Developer Guide
 
-The planner assigns heroes and Infantry/Cavalry/Archers to marches, produces a dispatch order for each wave, and provides a browser-side What-if simulator backed by server recalculation. It uses the V7.3 robust allocation primitives in `allocator.py`.
+The planner assigns heroes and Infantry/Cavalry/Archers to marches, produces a dispatch order for each wave, and provides a browser-side What-if simulator backed by server recalculation. By default (V8) it maximizes expected damage exactly on a 100-troop grid; the V7.3 robust allocator stays selectable with `objective` in `alliance.json`. Both live in `allocator.py`.
 
 ## Start, update, stop, and back up
 
@@ -45,20 +45,20 @@ python3 calculator/isolated_runtime.py update
 ## Member workflow
 
 1. **Your info:** enter an in-game name, troop counts, march capacity without heroes, and number of marches. Game ID and a 4–12 character alphanumeric save code are optional. The code is hidden by default and can be revealed.
-2. **My heroes:** all heroes initially appear selected. Deselect heroes the member does not own. Selected eligible leaders need their first expedition skill level. Bulk filling changes only missing levels. Removing a selected own-rally hero restores its slot to Auto.
+2. **My heroes:** all heroes initially appear selected. Deselect heroes the member does not own. Joining marches may only be led by Amane, Chenko, Yeonwoo, or Amadeus. Enter the first expedition skill level for each of these heroes you own. When no approved lead remains, all three hero slots stay empty and the march uses its troop-only capacity. Bulk filling changes only missing levels. Every hero counts as level 80 (`default_hero_capacity`, +13,470), so the page has no per-hero capacity inputs; the server still accepts `cap` from older submissions. Removing a selected own-rally hero restores its slot to Auto.
 3. **Own rally and stats:** optional, initially collapsed. Disabling the own rally hides its hero/stat fields without losing their values, submits only Hunting Instinct, and skips inactive-stat validation. Helmets and boots are entered separately; boots follow the helmet until edited independently.
 4. **March plan:** inspect destinations, troops, heroes, wave order, game percentages, and warnings. Copy the plan to share it. Editing inputs marks the displayed plan as outdated until regeneration.
 5. **What-if:** drag sliders for immediate browser estimates. Releasing a slider requests exact server recalculation without saving or changing the recommended plan. Current warnings accompany the exact result; stale warnings disappear during recalculation or reset.
 
-Percentages accept `8.1`, `8,1`, and sums such as `34+34`. Ambiguous grouping follows the input language; switching languages preserves meaning. Integer counts accept valid three-digit comma, period, or space groups. `1,5` is never interpreted as 15 troops.
+Percentages accept `8.1`, `8,1`, and sums such as `34+34`. Ambiguous grouping follows the input language; switching languages preserves meaning. Integer counts accept valid three-digit comma, period, or space groups. Arabic-Indic digits (`١٢٦٬٤١٠`, `۸۶۰۰۰`) and the Arabic decimal, thousands and percent signs are read as `0-9`, `.`, `,` and `%`; Portuguese, like Spanish, Indonesian, German and Russian, prefers a decimal comma. `1,5` is never interpreted as 15 troops.
 
-The damage curve replans at every point. At full capacity, stronger troops can replace weaker ones instead of incorrectly showing zero benefit. A discontinuity can occur when the recommended minimum becomes feasible and starts applying; the graph explains that rule change. The recommended plan has damage index 100.
+The damage curve replans at every point. At full capacity, stronger troops can replace weaker ones instead of incorrectly showing zero benefit. Every plotted point satisfies the configured joining-march and infantry minimums. Outside that range the chart and table show no damage estimate. The regular march planner can still suggest a fallback for members with fewer troops. The recommended plan has damage index 100.
 
 ## Localization
 
-The member UI supports `en`, `zh`, `es`, `id`, `de`, and `ru`. It detects the browser language and otherwise falls back to English. Language changes preserve in-memory inputs and plans. The interface follows the system light/dark preference.
+The member UI supports `en`, `zh`, `es`, `id`, `de`, `ru`, `ja`, `ko`, `pt` (Brazilian Portuguese), and `ar`. Arabic sets `dir="rtl"` and mirrors the layout, while the damage chart, sliders and signed numbers stay left to right; Arabic numbers use the digits 0-9. Hero names outside Chinese use the verified English game names. It detects the browser language and otherwise falls back to English. Language changes preserve in-memory inputs and plans. The interface follows the system light/dark preference.
 
-Base English/Chinese UI strings live in `static/app.js`; the other four languages live in `static/locales.js`. `static/i18n.js` translates server messages using `_i18n` keys and arguments, with compatibility for older bilingual messages. Canonical hero names use English outside Chinese. Chinese translations and compatibility assertions intentionally remain in source.
+Base English/Chinese UI strings live in `static/app.js`; the other eight languages live in `static/locales.js`, one row per key in the order es, id, de, ru, ja, ko, pt, ar. `static/i18n.js` translates server messages using `_i18n` keys and arguments, with compatibility for older bilingual messages. Canonical hero names use English outside Chinese. Chinese translations and compatibility assertions intentionally remain in source.
 
 The administrator interface, exports, CLI output, launchers, and configuration descriptions use English.
 
@@ -77,7 +77,9 @@ The allocator multiplies own-rally troop damage by S before replanning. Unspecif
 
 **Own-rally heroes' expedition skills are not yet fully included.** Verified exclusive-equipment rally skills are included. Reliable hero-by-hero comparisons require verified skill values and further modeling.
 
-Each march reserves at least `min(5,000, total Infantry / march count)` Infantry. Joining marches target the alliance's recommended 90,000 when feasible. If the combined minimums cannot be met, the recommendation is relaxed with a warning. After rounding to hundreds, polishing transfers troops only for a model-objective improvement of roughly 0.005% or more.
+Each march reserves at least `min(5,000, total Infantry / march count)` Infantry. Joining marches are capped at `join_cap` (79,000 since 2026-12-08; 95,000 from 2026-12-02, 100,000 before); the own rally is limited only by march capacity (126,410 with three Lv80 heroes). `join_min` is an optional joining minimum: 0 since 2026-11-29 (the alliance had recommended 90,000). When set, it applies when feasible and is relaxed with a warning otherwise.
+
+**Objective.** V8 (`objective: "expected"`, the default) maximizes expected damage. Each damage model (α = 0.5 or 1; default or Archer-dominant type factors) is scaled to predict the same damage for the frozen V7.3 reference plan, and scenarios are averaged by probability. Expected damage is separable by march and troop type, so `allocator.solve_expected` solves it exactly on the 100-troop grid as a convex-cost circulation (Δ-scaling with positive-cycle cancellation). Remainders below 100 go to the own rally, or to one other march when it is full. `objective: "robust"` restores the V7.3 objective, sum(probability × log(damage)), solved by Frank-Wolfe, rounded to hundreds, and polished (transfers only for an improvement of roughly 0.005% or more). The browser model (`static/model.js`) follows the same objective.
 
 Damage coefficients, rally weights, ranges, and some skill values are assumptions or estimates, not an official published game formula. Use results for planning and compare with battle reports.
 
@@ -91,7 +93,7 @@ Tables: `submissions`, `marches`, `member_pins`, and `feedback`. Views: `latest_
 
 ## Configuration and tests
 
-- `alliance.json`: limits, minimums, rally tiers/weights/leaders, lead-skill ordering, reference stats, and What-if settings.
+- `alliance.json`: limits, minimums, rally tiers/weights/leaders, approved joining heroes (`joining_leads`), lead-skill ordering, reference stats, and What-if settings.
 - `heroes.json`: hero metadata. `offensive: null` means the first skill is unverified, so the hero can fill capacity but cannot lead. Portraits belong at `static/heroes/<id>.png`.
 - `stats.json`: equipment, gem, Hunting Instinct, and pet conversion tables.
 - `allocator.py`: shared solvers and damage scenarios; the engine supplies live inventory and rally constraints.
@@ -100,4 +102,4 @@ Tables: `submissions`, `marches`, `member_pins`, and `feedback`. Views: `latest_
 
 For isolated deployment, rerun a launcher after edits to rebuild copied files. The direct development server rereads configuration on calculation requests.
 
-Run `python3 -m unittest discover -s tests` here. The 76-test suite covers model equivalence, constraints, stat conversion, rounding, browser/server replanning, localization, input parsing, CSV injection, save codes, malformed requests, real gateway routing, resource limits, storage quotas, and file modes. Node.js and Caddy enable their integration checks.
+Run `python3 -m unittest discover -s tests` here. The 92-test suite covers the exact V8 solver (brute-force agreement, browser/server parity), V7.3 model equivalence, constraints, stat conversion, rounding, browser/server replanning, localization, input parsing, CSV injection, save codes, malformed requests, real gateway routing, resource limits, storage quotas, and file modes. Node.js and Caddy enable their integration checks.

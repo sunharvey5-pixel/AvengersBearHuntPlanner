@@ -1,8 +1,8 @@
 {
   "_description": [
     "Hero catalog. type: inf=Infantry, cav=Cavalry, arc=Archers. rarity: SSR/SR/R = Legendary/Epic/Rare. gen is the hero generation (in-game S3 means generation 3).",
-    "s1 is the first expedition skill. Joining rallies use only the first hero’s first skill, so only offensive=true heroes may lead joining marches.",
-    "offensive=null means unverified in-game: the hero can fill capacity but cannot lead. Set true/false and verified=true after checking.",
+    "s1 is the first expedition skill. Joining rallies use only the first hero’s first skill, so a joining lead must have an offensive first skill and be listed in the alliance joining_leads setting.",
+    "offensive=null means unverified in-game: the hero can fill capacity but cannot lead. Set true/false and verified=true after checking. Every first skill was checked in-game by 2026-11-29 (Eric while still locked); the 2026-11-29 entries show max-level (Lv5) values and use cls=economy for city production skills.",
     "x0 is the own-rally Auto selection priority (smaller first). Verified strong heroes precede unverified heroes; members can override the selection.",
     "Chinese names, types, and rarities were checked in-game on 2026-11-28. English names were checked against kingshotguide.com/heroes on that date; en_verified=false indicates a match inferred by elimination.",
     "Add new heroes using this format and place a 104x132 portrait in static/heroes/ named id.png.",
@@ -18,29 +18,29 @@
     {"id": "amadeus", "zh": "阿玛迪斯", "en": "Amadeus", "en_verified": true, "type": "inf", "rarity": "SSR", "gen": 1, "x0": 3,
      "s1": {"zh": "要战便战 杀伤 +20%（Lv4）", "en": "Lethality up", "cls": "lethality", "offensive": true, "verified": true}},
     {"id": "eric", "zh": "艾瑞克", "en": "Eric", "en_verified": true, "type": "inf", "rarity": "SSR", "gen": 3, "x0": 4,
-     "s1": {"zh": "未核实", "en": "Not verified", "cls": "unknown", "offensive": null, "verified": false}},
+     "s1": {"zh": "净化：敌方攻击 −20%（满级）", "en": "Enemy attack −20% (max level)", "cls": "defense", "offensive": false, "verified": true}},
     {"id": "howard", "zh": "霍华德", "en": "Howard", "en_verified": true, "type": "inf", "rarity": "SR", "gen": 1, "x0": 5,
      "s1": {"zh": "守护之力 受伤 −20%", "en": "Damage taken −20%", "cls": "defense", "offensive": false, "verified": true}},
     {"id": "forrest", "zh": "福斯特", "en": "Forrest", "en_verified": true, "type": "inf", "rarity": "R", "gen": 1, "x0": 6,
-     "s1": {"zh": "未核实", "en": "Not verified", "cls": "unknown", "offensive": null, "verified": false}},
+     "s1": {"zh": "祖传技艺：伐木场产量 +25%（城建，满级）", "en": "Wood output +25% (city, max level)", "cls": "economy", "offensive": false, "verified": true}},
     {"id": "seth", "zh": "史密斯", "en": "Seth", "en_verified": false, "type": "inf", "rarity": "R", "gen": 1, "x0": 7,
-     "s1": {"zh": "未核实", "en": "Not verified", "cls": "unknown", "offensive": null, "verified": false}},
+     "s1": {"zh": "趁热打铁：铁矿产量 +25%（城建，满级）", "en": "Iron output +25% (city, max level)", "cls": "economy", "offensive": false, "verified": true}},
 
     {"id": "jabel", "zh": "杰贝尔", "en": "Jabel", "en_verified": true, "type": "cav", "rarity": "SSR", "gen": 1, "x0": 1,
      "exclusive": {"rate": 5, "rally": false},
      "s1": {"zh": "红色旗帜（防御）", "en": "Defensive", "cls": "defense", "offensive": false, "verified": true}},
     {"id": "hilde", "zh": "希尔德", "en": "Hilde", "en_verified": true, "type": "cav", "rarity": "SSR", "gen": 2, "x0": 3,
-     "s1": {"zh": "未核实", "en": "Not verified", "cls": "unknown", "offensive": null, "verified": false}},
+     "s1": {"zh": "苦修：攻击 +15%、防御 +10%（满级）", "en": "Attack +15%, Defense +10% (max level)", "cls": "attack", "offensive": true, "verified": true}},
     {"id": "petra", "zh": "小佩拉", "en": "Petra", "en_verified": true, "type": "cav", "rarity": "SSR", "gen": 3, "x0": 2,
      "s1": {"zh": "厄运：50% 概率敌方受伤 +40%", "en": "50% chance: enemy dmg taken +40%", "cls": "dmg_taken", "offensive": true, "verified": true}},
     {"id": "chenko", "zh": "琴科", "en": "Chenko", "en_verified": true, "type": "cav", "rarity": "SR", "gen": 1, "x0": 4,
      "s1": {"zh": "杀伤 +25%", "en": "Lethality +25%", "cls": "lethality", "offensive": true, "verified": true}},
     {"id": "fahd", "zh": "法赫德", "en": "Fahd", "en_verified": true, "type": "cav", "rarity": "SR", "gen": 1, "x0": 5,
-     "s1": {"zh": "未核实", "en": "Not verified", "cls": "unknown", "offensive": null, "verified": false}},
+     "s1": {"zh": "风沙蔽日：敌方伤害 −20%（满级）", "en": "Enemy damage −20% (max level)", "cls": "defense", "offensive": false, "verified": true}},
     {"id": "gordon", "zh": "戈登", "en": "Gordon", "en_verified": true, "type": "cav", "rarity": "SR", "gen": 1, "x0": 6,
      "s1": {"zh": "美食功效 生命 +25%", "en": "Health +25%", "cls": "health", "offensive": false, "verified": true}},
     {"id": "edwin", "zh": "艾德温", "en": "Edwin", "en_verified": true, "type": "cav", "rarity": "R", "gen": 1, "x0": 7,
-     "s1": {"zh": "未核实", "en": "Not verified", "cls": "unknown", "offensive": null, "verified": false}},
+     "s1": {"zh": "爆破专精：石材厂产量 +25%（城建，满级）", "en": "Stone output +25% (city, max level)", "cls": "economy", "offensive": false, "verified": true}},
 
     {"id": "marlin", "zh": "马林", "en": "Marlin", "en_verified": true, "type": "arc", "rarity": "SSR", "gen": 2, "x0": 1,
      "exclusive": {"rate": 6, "rally": true, "skill_zh": "无敌舰队"},
@@ -58,6 +58,6 @@
     {"id": "diana", "zh": "狄安娜", "en": "Diana", "en_verified": true, "type": "arc", "rarity": "SR", "gen": 1, "x0": 7,
      "s1": {"zh": "强劲体魄（非进攻）", "en": "Non-offensive", "cls": "health", "offensive": false, "verified": true}},
     {"id": "olive", "zh": "奥丽芙", "en": "Olive", "en_verified": true, "type": "arc", "rarity": "R", "gen": 1, "x0": 8,
-     "s1": {"zh": "未核实", "en": "Not verified", "cls": "unknown", "offensive": null, "verified": false}}
+     "s1": {"zh": "种植专家：磨坊产量 +25%（城建，满级）", "en": "Bread output +25% (city, max level)", "cls": "economy", "offensive": false, "verified": true}}
   ]
 }

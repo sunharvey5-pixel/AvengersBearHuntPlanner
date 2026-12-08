@@ -5,7 +5,13 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.BearNumbers = api;
 })(typeof self !== "undefined" ? self : this, function () {
-  const clean = value => String(value ?? "").normalize("NFKC").replace(/−/g, "-").trim();
+  // NFKC leaves Arabic-Indic digits and Arabic separators alone; read them as 0-9, ".", "," and "%".
+  const ARABIC = { "٫": ".", "٬": ",", "٪": "%", "،": "," };
+  const arabic = ch => {
+    const c = ch.charCodeAt(0);
+    return c >= 0x0660 && c <= 0x0669 ? String(c - 0x0660) : c >= 0x06F0 && c <= 0x06F9 ? String(c - 0x06F0) : ARABIC[ch];
+  };
+  const clean = value => String(value ?? "").normalize("NFKC").replace(/[٠-٬۰-۹،]/g, arabic).replace(/−/g, "-").trim();
   const locale = code => String(code || "zh").toLowerCase().split(/[-_]/)[0];
 
   function integer(value) {
@@ -23,7 +29,7 @@
     const s = clean(value).replace(/%$/, "").trim();
     if (!s || /[^\d.,\s-]/.test(s)) return NaN;
     const comma = (s.match(/,/g) || []).length, dot = (s.match(/\./g) || []).length;
-    const preferred = ["es", "id", "in", "de", "ru"].includes(locale(code)) ? "," : ".";
+    const preferred = ["es", "id", "in", "de", "ru", "pt"].includes(locale(code)) ? "," : ".";
     let mark = null;
     if (comma && dot) {
       mark = s.lastIndexOf(",") > s.lastIndexOf(".") ? "," : ".";

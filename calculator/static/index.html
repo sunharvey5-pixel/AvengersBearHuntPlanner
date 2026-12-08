@@ -17,8 +17,22 @@
 <header class="apphead">
   <div class="shell headrow">
     <div class="brand">
-      <h1 data-i18n="title">AvengersBearHuntPlanner</h1>
-      <p class="sub" id="allianceLine"></p>
+      <span class="emblem" aria-hidden="true">
+        <svg viewBox="0 0 32 32" focusable="false">
+          <defs><linearGradient id="pawFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bdeef1"/></linearGradient></defs>
+          <g fill="url(#pawFill)">
+            <ellipse cx="7.6" cy="13.4" rx="2.9" ry="3.7" transform="rotate(-22 7.6 13.4)"/>
+            <ellipse cx="12.9" cy="8.4" rx="3" ry="3.9" transform="rotate(-7 12.9 8.4)"/>
+            <ellipse cx="19.1" cy="8.4" rx="3" ry="3.9" transform="rotate(7 19.1 8.4)"/>
+            <ellipse cx="24.4" cy="13.4" rx="2.9" ry="3.7" transform="rotate(22 24.4 13.4)"/>
+            <path d="M16 15.4c3.8 0 8.1 4.5 8.1 8.3 0 3.2-2.5 4.5-4.5 4.5-1.6 0-2.3-.8-3.6-.8s-2 .8-3.6.8c-2 0-4.5-1.3-4.5-4.5 0-3.8 4.3-8.3 8.1-8.3z"/>
+          </g>
+        </svg>
+      </span>
+      <div class="brandtext">
+        <h1 data-i18n="title">AvengersBearHuntPlanner</h1>
+        <p class="sub" id="allianceLine"></p>
+      </div>
     </div>
     <label class="language-picker" for="languageSelect">
       <span class="vh" data-i18n="language">Language</span>
@@ -29,6 +43,10 @@
         <option value="id" lang="id">Bahasa Indonesia</option>
         <option value="de" lang="de">Deutsch</option>
         <option value="ru" lang="ru">Русский</option>
+        <option value="ja" lang="ja">日本語</option>
+        <option value="ko" lang="ko">한국어</option>
+        <option value="pt" lang="pt">Português</option>
+        <option value="ar" lang="ar" dir="rtl">العربية</option>
       </select>
     </label>
   </div>
@@ -50,6 +68,7 @@
     <form id="form" novalidate>
       <section class="sec" aria-labelledby="h-who">
         <h2 class="sectitle" id="h-who" data-i18n="s_who">About you</h2>
+        <p class="help" data-i18n="form_guide">Enter your game name, troops and heroes, then tap Generate plan to see how many troops to send in each march.</p>
         <div class="grid who">
           <div class="fld" data-f="name">
             <label for="name"><span data-i18n="name">Game name</span><span class="rq" data-i18n="req">Required</span></label>
@@ -68,6 +87,11 @@
           </div>
         </div>
         <p class="help" id="pinHelp" data-i18n="pin_help">Protects your data from impersonation: the first code you enter is set, and every later save with this name or ID needs the same code (4–12 letters or digits; ask the admin to reset a forgotten code).</p>
+        <div class="recall">
+          <button type="button" class="btn small" id="recallBtn" aria-describedby="recallHint" data-i18n="recall_btn">Load my last data</button>
+          <p class="help" id="recallHint" data-i18n="recall_hint">Enter your game name or ID and your existing save code to load your previous entries.</p>
+          <p class="fbmsg" id="recallMsg" role="status" aria-live="polite"></p>
+        </div>
       </section>
 
       <section class="sec" aria-labelledby="h-troops">
@@ -75,6 +99,7 @@
         <fieldset class="group" id="troopSet" aria-describedby="troopsHint">
           <legend data-i18n="troops_legend">Troops</legend>
           <p class="help" id="troopsHint" data-i18n="troops_hint">The total after “/” next to each troop type on the march screen. Enter at least one.</p>
+          <p class="help recalled" id="troopsRecalled" data-i18n="troops_recalled" hidden>These are last time's troop counts; update them if they've changed.</p>
           <div class="grid three">
             <div class="fld tfld inf" data-f="inv_inf">
               <label for="inv_inf"><span class="tmark inf" aria-hidden="true"></span><span data-i18n="inf">Infantry</span></label>
@@ -99,10 +124,11 @@
             </div>
             <div class="fld">
               <label for="marches"><span data-i18n="marches">How many marches</span></label>
-              <select id="marches"></select>
+              <select id="marches" aria-describedby="marchGuide"></select>
+              <p class="help" id="marchGuide" data-i18n="march_guide">Count all marches you’ll send at once, including your own rally.</p>
             </div>
           </div>
-          <p class="help" id="baseHint" data-i18n="base_hint">On the march screen with no heroes placed, the number after “/” at the top.</p>
+          <p class="help" id="baseHint"><span data-i18n="base_hint">On the march screen with no heroes placed, the number after “/” at the top.</span><span id="capHint"></span></p>
           <div class="checks">
             <label class="check"><input type="checkbox" id="self_rally" checked><span data-i18n="self_rally">I start my own rally (X0)</span></label>
             <label class="check"><input type="checkbox" id="top_access" checked><span id="topLabel"></span></label>
@@ -125,14 +151,9 @@
           <button type="button" class="btn small" id="bulkApply" aria-disabled="true" data-i18n="bulk_apply">Fill missing levels</button>
           <p class="help" data-i18n="bulk_hint">Only fills selected heroes with no level set. Existing levels are kept.</p>
         </div>
-        <p class="help" data-i18n="heroes_hint">All heroes start selected; tap a card to remove a hero you don't have. Heroes that can lead also need their first skill level: Hero → Skills → first expedition skill.</p>
+        <p class="help"><span data-i18n="heroes_hint">All heroes start selected; tap a card to remove a hero you don't have. Heroes that can lead also need their first skill level: Hero → Skills → first expedition skill.</span><strong id="joinLeadHint"></strong></p>
         <div id="heroGroups" class="herogroups"></div>
         <p class="ferr" id="heroes-err" hidden></p>
-        <details class="more" id="capsBox">
-          <summary data-i18n="cap_title">Capacity each hero adds (only change if not level 80)</summary>
-          <p class="help" id="capHint"></p>
-          <div class="caplist" id="capList"></div>
-        </details>
       </section>
 
       <details class="sec adv" id="adv">
@@ -168,6 +189,11 @@
 </main>
 
 <footer class="shell appfoot">
+  <details class="more fb contact">
+    <summary data-i18n="contact_owner">Contact me</summary>
+    <p><span data-i18n="name">Game name</span> <bdi>SuperHarvey</bdi> · <span data-i18n="kingdom">Kingdom</span> <bdi>2355</bdi> · <span data-i18n="gid">Game ID</span> <bdi>378179636</bdi></p>
+    <p class="help" data-i18n="contact_game">Search this ID in the game, open the player profile and send a private message.</p>
+  </details>
   <details class="more fb" id="fbBox">
     <summary data-i18n="fb_title">Feedback & suggestions</summary>
     <form id="fbForm" novalidate>

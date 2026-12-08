@@ -81,6 +81,15 @@ MSG = {
     "pin_locked": engine.m("口令错了太多次，10 分钟后再试；这次没有保存（方案照常显示）。",
                            "Too many wrong save codes; try again in 10 minutes. This result was not saved (the plan is still shown)."),
     "save_fail": engine.m("这次没存进数据库（方案照常显示），请稍后再算一次。", "This result couldn't be saved (the plan is still shown); please try again later."),
+    "recall_need": engine.m("先填游戏名（或游戏 ID）和提交口令，再读取上次的资料。",
+                            "Enter your game name (or game ID) and save code before loading your last data."),
+    "recall_none": engine.m("这个游戏名 / ID 还没设提交口令，读取不了。上次填了游戏 ID 的话，这次也要填同一个 ID；没设过口令的话，这次生成方案时设一个，下次就能读取。",
+                            "No save code is set for this name / ID, so nothing can be loaded. If you entered a game ID last time, enter the same ID; otherwise set a save code when you generate a plan and you can load it next time."),
+    "recall_wrong": engine.m("提交口令不对，读取不了（游戏名 / ID 也要和上次一样）。忘了口令请找管理员重置。",
+                             "Wrong save code, so nothing was loaded (the name / ID must match last time). Ask the admin to reset a forgotten code."),
+    "recall_locked": engine.m("口令错了太多次，10 分钟后再试。", "Too many wrong save codes; try again in 10 minutes."),
+    "recall_empty": engine.m("用这个口令还没存过资料。", "Nothing has been saved with this save code yet."),
+    "recall_rate": engine.m("读取太频繁了，请过几分钟再试。", "Too many load attempts; please wait a few minutes."),
 }
 FB_MAX_LEN = 1000      # Maximum characters per feedback message.
 FB_MAX_ROWS = 5000     # Feedback-row cap to bound unsolicited submissions.
@@ -251,6 +260,20 @@ def check_pin(key, pin):
     return "wrong"
 
 
+def verify_pin(key, pin):
+    """Check a save code without ever setting one; return (status, time the code was set)."""
+    with db() as con:
+        row = con.execute("SELECT salt, hash, ts FROM member_pins WHERE k = ?", (key,)).fetchone()
+    if row is None:
+        return "none", None
+    if pin_locked(key):
+        return "locked", None
+    if hmac.compare_digest(row["hash"], pin_digest(pin, row["salt"])):
+        return "ok", row["ts"]
+    pin_failed(key)   # Recall and save attempts share the same lockout.
+    return "wrong", None
+
+
 def identity_info():
     """Build administrator identity metadata: alternate names, duplicate names, and protected identities."""
     with db() as con:
@@ -368,7 +391,8 @@ def hero_stats(members):
 RARITY_NAMES = {"none": "None", "epic": "Epic", "legend": "Legendary"}
 TYPE_NAMES = {"inf": "Infantry", "cav": "Cavalry", "arc": "Archers"}
 STAT_COLS = (["Own-rally factor Infantry", "Own-rally factor Cavalry", "Own-rally factor Archers", "Hunting Instinct", "Terrifying Gaze", "Master attack %", "Set attack %"]
-             + [f"Hero gear {TYPE_NAMES[t]}" for t in engine.TYPES] + [f"Exclusive {TYPE_NAMES[t]}" for t in engine.TYPES]
+             + [f"Hero gear {TYPE_NAMES[t]}" for t in engine.TYPES] + [f"Armor & gloves {TYPE_NAMES[t]}" for t in engine.TYPES]
+             + [f"Exclusive {TYPE_NAMES[t]}" for t in engine.TYPES]
              + [f"Lord gear attack {TYPE_NAMES[t]}%" for t in engine.TYPES] + [f"Gems {TYPE_NAMES[t]}" for t in engine.TYPES])
 
 
@@ -380,14 +404,14 @@ def piece_text(g):
     return f"{RARITY_NAMES[g['rarity']]}+{g['plus']}" + (f" Mastery {g['mastery']}" if g["rarity"] == "legend" else "")
 
 
-def gear_text(g):
-    """Format matching pieces once; otherwise show helmet and boots separately. Legacy records contain one shared dict."""
+def gear_text(g, names=("Helmet", "Boots")):
+    """Format matching pieces once; otherwise name each piece. Legacy helmet/boots records contain one shared dict."""
     if not g:
         return "—"
     if isinstance(g, dict):
         return piece_text(g)
     a, b = (list(g) + [None, None])[:2]
-    return piece_text(a) if a == b else f"Helmet {piece_text(a)}; Boots {piece_text(b)}"
+    return piece_text(a) if a == b else f"{names[0]} {piece_text(a)}; {names[1]} {piece_text(b)}"
 
 
 def stats_cells(stats, x0s):
@@ -403,6 +427,8 @@ def stats_cells(stats, x0s):
     cells += [v(st.get("hunt")), v(st.get("gaze")), v(st.get("master")), v(st.get("set"))]
     for t in engine.TYPES:
         cells.append(gear_text((st.get("gear") or {}).get(t)))
+    for t in engine.TYPES:   # Armor and gloves are recorded only; older records have none.
+        cells.append(gear_text((st.get("gear_hp") or {}).get(t), ("Armor", "Gloves")))
     cells += [v((st.get("excl") or {}).get(t)) for t in engine.TYPES]
     cells += [v((st.get("lord") or {}).get(t)) for t in engine.TYPES]
     for t in engine.TYPES:
@@ -472,6 +498,7 @@ class RateLimiter:
 RATE = RateLimiter(RATE_MAX, RATE_WINDOW)
 WRATE = RateLimiter(WHATIF_MAX, RATE_WINDOW)
 FRATE = RateLimiter(6, RATE_WINDOW)      # At most six feedback messages per source per ten minutes.
+RRATE = RateLimiter(10, RATE_WINDOW)     # At most ten data recalls per source per ten minutes.
 GLOBAL_RATE = RateLimiter(180, 60, max_keys=1)  # Shared public dynamic-request budget, including distributed sources.
 
 
@@ -634,6 +661,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.plan()
         if p == "/api/whatif":
             return self.plan(whatif=True)
+        if p == "/api/recall":
+            return self.recall()
         if p == "/api/feedback":
             body = self.read_json()
             if body is None:
@@ -702,6 +731,36 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, {"deleted": n})
         return self.send_json(404, {"error": engine.m("找不到这个页面", "Not found")})
 
+    def recall(self):
+        """/api/recall returns the latest input saved under this name / ID since its save code was set; nothing is stored."""
+        raw = self.read_json()
+        if raw is None:
+            return
+        player = raw.get("player") if isinstance(raw, dict) and isinstance(raw.get("player"), dict) else {}
+        name, gid = engine.clean_name(player.get("name", "")), str(player.get("gid", "") or "").strip()
+        pin = norm_pin(player.get("pin"))
+        if pin is None or not (name or gid) or len(name) > 32 or (gid and not re.fullmatch(r"\d{1,20}", gid)):
+            return self.send_json(400, {"error": MSG["recall_need"]})
+        if not RRATE.allow(self.client_key()):
+            return self.send_json(429, {"error": MSG["recall_rate"]})
+        key = member_key(name, gid)
+        status, since = verify_pin(key, pin)
+        if status != "ok":
+            return self.send_json(429 if status == "locked" else 403, {"error": MSG["recall_" + status]})
+        # Only rows saved after the code was set: earlier rows under the same name were not protected by it.
+        with db() as con:
+            row = con.execute(f"SELECT ts, input FROM submissions WHERE {MEMBER_KEY} = ? AND ts >= ? ORDER BY id DESC LIMIT 1",
+                              (key, since)).fetchone()
+        if row is None:
+            return self.send_json(404, {"error": MSG["recall_empty"]})
+        inp = json.loads(row["input"])
+        keep = ("name", "gid", "inventory", "base", "marches", "self_rally", "top_access", "owned", "x0", "stats")
+        try:   # Saved in server-local time; send the instant so the page shows it in the member's own time zone.
+            saved_ms = int(time.mktime(time.strptime(row["ts"], "%Y-%m-%d %H:%M:%S")) * 1000)
+        except (TypeError, ValueError, OverflowError):
+            saved_ms = None
+        return self.send_json(200, {"saved_at": row["ts"], "saved_ms": saved_ms, "input": {k: inp.get(k) for k in keep}})
+
     def plan(self, whatif=False):
         """/api/plan calculates and persists a plan; /api/whatif performs fast unsaved recalculation."""
         raw = self.read_json()
@@ -761,7 +820,7 @@ def meta():
     for h in engine.load_heroes():
         heroes.append({"id": h["id"], "zh": h["zh"], "en": h["en"], "type": h["type"], "rarity": h["rarity"],
                        "x0": h.get("x0", 99), "s1": {"zh": h["s1"]["zh"], "en": h["s1"]["en"], "offensive": h["s1"]["offensive"]},
-                       "can_lead": h["s1"]["offensive"] is True and h["rarity"] != "R",
+                       "can_lead": engine.can_lead(h, a),
                        "excl": bool(h.get("exclusive"))})
     stats = {
         "gear_max_plus": tb["hero_gear"]["max_plus"], "gear_max_mastery": tb["hero_gear"]["max_mastery"],

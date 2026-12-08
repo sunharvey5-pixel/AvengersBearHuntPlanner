@@ -10,25 +10,40 @@
 
   const T = {
     zh: {
+      reported_total: "一波实测总伤害",
+      kingdom: "王国",
+      contact_game: "在游戏中搜索此 ID，打开玩家资料后发私信。",
+      contact_owner: "联系我",
+      damage_gain: "分别多练 1 万兵的预计伤害变化",
+      reference_dmg: "灰线＝推荐方案 {n}",
+      apply_scale: "应用",
+      report_hint: "默认用模型分比较伤害。若按这套推荐编组打过一波，请填入那一波你所有队伍的实际伤害之和。",
+      report_field: "用战报换算伤害（选填）",
+      model_pts: "伤害预估（模型分）",
+      damage_est: "伤害预估",
       pin_show: "显示", pin_hide: "隐藏", pin_show_label: "显示提交口令", pin_hide_label: "隐藏提交口令",
       bulk_s1: "批量设置首技能", bulk_apply: "补齐未填等级", bulk_hint: "只补齐已选英雄的空等级，保留单独设置的等级。",
       number_hint: "百分比支持 8.1、8,1 和 34+34；千分位按输入时的语言解析。",
       title: "AvengersBearHuntPlanner", sub: "{alliance} 联盟 · {server} 服", tabs_label: "步骤",
       tab_form: "填写资料", tab_plan: "分兵方案", tab_whatif: "试算", tab_locked: "先在「填写资料」生成方案",
+      form_guide: "填好游戏名、兵力和英雄，再点「生成分兵方案」查看每队带多少兵。",
+      march_guide: "选同时出征的总队数，自己开的集结也算一队。",
+      plan_guide: "点队伍名查看英雄顺序，再按该行兵数设置游戏里的出征编组。",
       s_who: "你是谁", name: "游戏名", gid: "游戏 ID", pin: "提交口令", req: "必填", opt: "选填",
       pin_help: "口令用来防冒名：第一次填就设好了，之后用这个游戏名或 ID 提交都要填同一个（4～12 位数字或字母，忘了找管理员重置）。",
+      recall_btn: "读取上次的资料", recall_hint: "已有口令？输入游戏名或 ID 和口令，即可带入上次的资料。", recall_need: "先填游戏名（或游戏 ID）和提交口令（4～12 位数字或字母）。", recall_ok: "已填入 {ts} 存的资料。有变化的地方直接改，再生成方案。", recall_busy: "读取中…", troops_recalled: "这是上次填的兵力，兵力变了记得改成现在的数。",
       s_troops: "兵力和出征", troops_legend: "兵力", troops_hint: "出征页每种兵右边「/」后面的总数，至少填一种。",
       inf: "盾兵", cav: "骑兵", arc: "弓兵", inf_s: "盾", cav_s: "骑", arc_s: "弓", inf_h: "盾兵英雄", cav_h: "骑兵英雄", arc_h: "弓兵英雄",
       march_legend: "出征条件", base: "不带英雄时的出征容量", base_hint: "出征页一个英雄都不放时，顶部人数「/」后面的数。",
       marches: "这次出几队", marches_opt: "{n} 队",
       self_rally: "我自己也开车（X0）", top_access: "我能进最强车",
       s_heroes: "我的英雄", all_heroes: "全选", no_heroes_btn: "全不选",
+      join_lead_hint: "参加别人的集结，只有{names}可放首位。没有可用首位时，只派士兵。",
       heroes_hint: "默认全选，点卡片取消你没有的英雄。能当首位的英雄要选首技能等级：英雄 → 技能 → 远征技能第一个。",
       hc_sel: "已选 {n} / {total} 名", hc_need: "还有 {n} 名没选首技能等级", hc_done: "首技能等级都选好了",
       x0_reset: "{hero}取消了，自开队{type}英雄改回「自动」。",
       tag_lead: "可当首位", tag_unverified: "技能未核实", s1_pick: "首技能等级", s1_short: "选等级", s1_opt: "Lv{n}",
-      cap_title: "英雄增加的容量（不是 80 级才要改）",
-      cap_hint: "默认每名 {cap}（80 级）。不确定时，在出征页放上这名英雄，看容量涨了多少。",
+      cap_hint: "每名英雄按 80 级 +{cap} 容量计算；没满级的英雄实际略少，以游戏里显示的为准。",
       adv_title: "自开队与属性", adv_note: "选填，未填项目按管理员配置估算", adv_filled: "已填 {n} 项",
       adv_noself: "选填 · 没自己开车，只用狩猎本能",
       s_x0: "自开队英雄（X0）", x0_hint: "自己开车时三名英雄的技能都生效。「自动」会挑你较强的英雄，但不拿参加队需要的首位。",
@@ -36,9 +51,10 @@
       stats_noself: "你没勾「我自己也开车」：自开队的英雄、装备、宝石、大师攻击、宠物都用不上，下面只剩所有队伍都算的狩猎本能。已填的内容会留着，重新勾上就能用。",
       s_stats: "自开队属性",
       st_rules: "集结的攻击、杀伤加成只看发起集结的人，所以这些只影响你自己开的车（X0）。不填的按管理员的数值。",
-      st_tips: "鞋子默认和头盔一样，不一样再改；领主装备攻击填两件相加，可以写成 34+34；宝石选好第一颗，其余自动填成一样。",
+      st_tips: "鞋子、铠甲、护手默认和头盔一样，不一样再改；领主装备攻击填两件相加，可以写成 34+34；宝石选好第一颗，其余自动填成一样。",
       st_excl_hint: "已核对数值的专属：{names}。",
-      st_col: "{type}英雄", st_gear: "英雄装备", helmet: "头盔", boots: "鞋子", st_rarity: "品质",
+      st_col: "{type}英雄", st_gear: "英雄装备", helmet: "头盔", boots: "鞋子", armor: "铠甲", gloves: "护手", st_rarity: "品质",
+      gear_hp_note: "铠甲、护手只加生命值，不影响打熊伤害，填了只做记录。",
       r_blank: "不填", r_none: "没有", r_epic: "史诗（紫）", r_legend: "传说（金）", st_plus: "强化 +", st_mastery: "精通 Lv",
       st_excl: "专属装备", excl_blank: "不填", excl_opt: "+{n}", st_lord: "领主装备攻击 %",
       st_gems: "宝石（{n} 颗）", gem_n: "第 {n} 颗", gem_blank: "—", gem_empty: "空", gem_opt: "Lv{n}", eg: "例如 {v}",
@@ -52,9 +68,9 @@
       e_sum: "还有 {n} 处要改：", e_name: "请填写游戏名。", e_req: "必填", e_gid: "只能填数字。", e_pin: "要 4～12 位数字或字母。",
       e_troops: "至少填一种兵的数量。", e_int: "要填整数，例如 {v}。", e_base: "请填写不带英雄时的出征容量。",
       e_s1: "还有 {n} 名可当首位的英雄没选首技能等级：{names}。没有的英雄点卡片取消。", e_s1_item: "{hero}：选首技能等级",
-      e_range: "要填 {min}～{max} 的整数。", e_num: "要填数字（可以写成 34+34）。", e_cap: "容量要填整数。",
+      e_range: "要填 {min}～{max} 的整数。", e_num: "要填数字（可以写成 34+34）。",
       e_network: "连不上服务器，请稍后再试。", e_server: "出错了，请稍后再试。",
-      r_title: "推荐分兵方案 · {name}", r_summary: "{n} 队 · 共派 {used} 兵", r_idle: " · 闲置 {idle}",
+      r_title: "推荐分兵方案 · {name}", r_summary: "{n} 队 · 共派 {used} 兵", r_idle: " · 闲置 {idle}", kpi_marches: "队伍", kpi_used: "派出兵力", kpi_idle: "闲置兵力",
       copy: "复制方案", copied: "已复制，可以直接粘贴到聊天里。", copy_fail: "复制失败，请截图。", edit: "调整资料",
       saved_pin: "提交口令已设置：以后用这个游戏名 / ID 提交都要填同一个口令。",
       plan_dirty: "「填写资料」里改过了，还没重新生成；下面还是上次的方案。", plan_dirty_go: "去重新生成",
@@ -64,7 +80,7 @@
       dispatch: "每波怎么出", notes: "注意", info: "说明", tips: "在游戏里怎么设", model: "关于算法",
       warn_jump: "有 {n} 条要注意 ↓", to_whatif: "试算：多练兵、换装备会怎样 →",
       copy_head: "【打熊分兵】{name}", copy_hypo: "【试算方案：没有保存，不是推荐方案】", copy_changes: "试算改了：{list}",
-      w_title: "试算", w_intro: "拖动轴看兵力、装备、宝石等变化对伤害的影响。试算不保存，也不会改「分兵方案」里的推荐方案。",
+      w_title: "试算", w_intro: "一次拖动一个滑块，例如增加弓兵，看看预计伤害比推荐方案变化多少。",
       p_dmg: "预计伤害（和推荐方案比）", p_index: "伤害指数 {v}（推荐方案 = 100）",
       st_base: "现在是推荐方案。拖动下面的轴试试。",
       st_est: "即时估算：已按新数据在浏览器里重新分兵。松手后服务器精确重算。",
@@ -83,13 +99,16 @@
       p_noself: "你没自己开车：装备、宝石、大师攻击、宠物对你的伤害没有影响（集结只看发起人的属性）。",
       p_note: "伤害是模型估算：车头强弱、属性换算都是估计值，看涨跌和大概幅度就好。自开队英雄自己的技能还没算进伤害。",
       cv_title: "伤害曲线",
-      cv_formula: "伤害公式：每队伤害 = 车头倍率 × Σ兵种（兵种系数 × 属性系数 × 兵数^α），α 按 0.5 和 1 两种假设取稳健平均。",
+      cv_formula: "伤害公式：每队伤害 = 车头倍率 × Σ兵种（兵种系数 × 属性系数 × 兵数^α），α 取 0.5 和 1 两种假设，按概率加权。",
       cv_axes: "纵轴：伤害指数（推荐方案 = 100）　横轴：这一种兵的总数",
-      cv_now: "圆点 = 现在（{v}）", cv_ghost: "虚线 = 推荐方案时", cv_ref: "灰线 = 100",
+      cv_now: "圆点 = 现在（{v}）", cv_ghost: "空心点 = 推荐方案时的兵数", cv_ref: "灰线 = 100",
       cv_tip_x: "{n} 兵时（其余不变）",
-      cv_marg: "再多练 1 万兵，伤害指数：{list}。", cv_marg_best: "按模型，多练{type}最划算。",
+      cv_marg: "每种兵分别多练 1 万时，伤害指数变化 {list} 点。", cv_marg_best: "按模型，多练{type}最划算。",
       cv_marg_flat: "再多练兵，估算伤害基本不变：多的兵派不出去，也换不下更弱的兵。",
-      cv_break: "线断开的地方：兵多到每队都能放够联盟推荐的 {n}，从这里起按推荐下限分兵，伤害估算会往下跳一截（联盟规则，不是算错）。",
+      cv_ineligible: "未达条件",
+      cv_require: "曲线从满足出征要求的兵数开始。当前队伍共需至少 {total} 兵，其中至少 {inf} 名盾兵。",
+      cv_capacity: "至少一队的出征容量低于人数下限。请调整队伍或英雄后重新生成方案。",
+      cv_baseline: "原方案未达上述下限，其伤害仅用作指数 100 的参考值。",
       cv_hint: "每条线：只改这一种兵的总数、其他兵力和属性不变，每个点都重新分兵后的伤害。往右越来越平 = 每多一兵加的伤害越来越少；容量满了以后，多练强的兵会换下弱的兵，所以还会慢慢涨。拖兵力轴时圆点沿着自己那条线走，另外两条线跟着变。",
       cv_table: "查看数值", cv_tcol: "兵数", cv_more: "怎么看这张图",
       cv_aria: "伤害曲线。横轴是某一种兵的总数，纵轴是伤害指数（推荐方案 = 100），盾兵、骑兵、弓兵各一条线。现在的伤害指数 {v}。",
@@ -99,13 +118,28 @@
       fb_send: "提交意见", fb_sending: "正在提交…", fb_ok: "已收到，谢谢！管理员会看到你的意见。", fb_e_short: "请至少写 2 个字。",
     },
     en: {
+      reported_total: "Reported damage for one wave",
+      kingdom: "Kingdom",
+      contact_game: "Search this ID in the game, open the player profile and send a private message.",
+      contact_owner: "Contact me",
+      damage_gain: "Damage change for 10,000 more of each type",
+      reference_dmg: "Gray line = recommended plan {n}",
+      apply_scale: "Apply",
+      report_hint: "Model points compare damage. To estimate report damage, enter your total damage across all marches from one wave using this recommended plan.",
+      report_field: "Calibrate with a battle report (optional)",
+      model_pts: "Estimated damage (model points)",
+      damage_est: "Estimated damage",
       pin_show: "Show", pin_hide: "Hide", pin_show_label: "Show save code", pin_hide_label: "Hide save code",
       bulk_s1: "Set first skills together", bulk_apply: "Fill missing levels", bulk_hint: "Only fills selected heroes with no level set. Existing levels are kept.",
       number_hint: "Percentages accept 8.1, 8,1 and 34+34; grouping follows the language used when entering the value.",
       title: "AvengersBearHuntPlanner", sub: "{alliance} alliance · server {server}", tabs_label: "Steps",
       tab_form: "Your info", tab_plan: "March plan", tab_whatif: "What-if", tab_locked: "Generate a plan under “Your info” first",
+      form_guide: "Enter your game name, troops and heroes, then tap Generate plan to see how many troops to send in each march.",
+      march_guide: "Count all marches you’ll send at once, including your own rally.",
+      plan_guide: "Tap a march name to see the hero order. Use the troop counts in that row for your in-game preset.",
       s_who: "About you", name: "Game name", gid: "Game ID", pin: "Save code", req: "Required", opt: "Optional",
       pin_help: "Protects your data from impersonation: the first code you enter is set, and every later save with this name or ID needs the same code (4–12 letters or digits; ask the admin to reset a forgotten code).",
+      recall_btn: "Load my last data", recall_hint: "Enter your game name or ID and your existing save code to load your previous entries.", recall_need: "Enter your game name (or game ID) and save code (4–12 letters or digits) first.", recall_ok: "Filled in the data saved at {ts}. Change anything that's different now, then generate the plan.", recall_busy: "Loading…", troops_recalled: "These are last time's troop counts; update them if they've changed.",
       s_troops: "Troops & marches", troops_legend: "Troops", troops_hint: "The total after “/” next to each troop type on the march screen. Enter at least one.",
       inf: "Infantry", cav: "Cavalry", arc: "Archers", inf_s: "Inf", cav_s: "Cav", arc_s: "Arc",
       inf_h: "Infantry heroes", cav_h: "Cavalry heroes", arc_h: "Archer heroes",
@@ -114,12 +148,12 @@
       marches: "How many marches", marches_opt: "{n} marches",
       self_rally: "I start my own rally (X0)", top_access: "I can get into the strongest rally",
       s_heroes: "My heroes", all_heroes: "Select all", no_heroes_btn: "Clear all",
+      join_lead_hint: "Only {names} may lead a march joining another rally. If none is available, send troops only.",
       heroes_hint: "All heroes start selected; tap a card to remove a hero you don't have. Heroes that can lead also need their first skill level: Hero → Skills → first expedition skill.",
       hc_sel: "{n} / {total} selected", hc_need: "{n} still need a first skill level", hc_done: "All first skill levels set",
       x0_reset: "{hero} was removed, so your rally's {type} hero is back to “Auto”.",
       tag_lead: "Can lead", tag_unverified: "Skill unverified", s1_pick: "1st skill level", s1_short: "Level", s1_opt: "Lv{n}",
-      cap_title: "Capacity each hero adds (only change if not level 80)",
-      cap_hint: "Default {cap} per hero (level 80). If unsure, put the hero on the march screen and see how much the capacity goes up.",
+      cap_hint: "Each hero is counted at level 80 (+{cap} capacity). Lower-level heroes add a little less; go by what the game shows.",
       adv_title: "Your rally & stats", adv_note: "Optional; blanks use the admin's values", adv_filled: "{n} filled",
       adv_noself: "Optional · no own rally, only Hunting Instinct counts",
       s_x0: "Heroes for your own rally (X0)",
@@ -128,9 +162,10 @@
       stats_noself: "“I start my own rally” is unchecked, so your rally heroes, gear, gems, master attack and pets don't apply. Only Hunting Instinct (counts for all marches) is left below. What you entered is kept for when you check it again.",
       s_stats: "Your rally's stats",
       st_rules: "A rally uses the attack and lethality bonuses of the player who starts it, so these only affect the rally you start (X0). Blanks use the admin's values.",
-      st_tips: "Boots copy the helmet until you change them; lord gear attack is the two pieces added up (you can type 34+34); after the first gem, the rest copy it.",
+      st_tips: "Boots, armor and gloves copy the helmet until you change them; lord gear attack is the two pieces added up (you can type 34+34); after the first gem, the rest copy it.",
       st_excl_hint: "Exclusive values verified for: {names}.",
-      st_col: "{type} hero", st_gear: "Hero gear", helmet: "Helmet", boots: "Boots", st_rarity: "Quality",
+      st_col: "{type} hero", st_gear: "Hero gear", helmet: "Helmet", boots: "Boots", armor: "Armor", gloves: "Gloves", st_rarity: "Quality",
+      gear_hp_note: "Armor and gloves only add health, so they don't change Bear Hunt damage. They're just recorded.",
       r_blank: "Blank", r_none: "None", r_epic: "Epic (purple)", r_legend: "Legendary (gold)", st_plus: "Enhance +", st_mastery: "Mastery Lv",
       st_excl: "Exclusive gear", excl_blank: "Blank", excl_opt: "+{n}", st_lord: "Lord gear attack %",
       st_gems: "Gems ({n})", gem_n: "Gem {n}", gem_blank: "—", gem_empty: "Empty", gem_opt: "Lv{n}", eg: "e.g. {v}",
@@ -144,9 +179,9 @@
       e_troops: "Enter at least one troop count.", e_int: "Enter a whole number, e.g. {v}.", e_base: "Please enter your march capacity without heroes.",
       e_s1: "{n} lead-capable heroes still need a first skill level: {names}. Tap a hero to remove it if you don't have it.",
       e_s1_item: "{hero}: pick the first skill level",
-      e_range: "Enter a whole number from {min} to {max}.", e_num: "Enter a number (you can type 34+34).", e_cap: "Capacity must be a whole number.",
+      e_range: "Enter a whole number from {min} to {max}.", e_num: "Enter a number (you can type 34+34).",
       e_network: "Can't reach the server; please try again later.", e_server: "Something went wrong; please try again later.",
-      r_title: "Recommended plan · {name}", r_summary: "{n} marches · {used} troops sent", r_idle: " · {idle} idle",
+      r_title: "Recommended plan · {name}", r_summary: "{n} marches · {used} troops sent", r_idle: " · {idle} idle", kpi_marches: "Marches", kpi_used: "Troops sent", kpi_idle: "Idle troops",
       copy: "Copy plan", copied: "Copied — paste it into chat.", copy_fail: "Copy failed; please take a screenshot.", edit: "Edit info",
       saved_pin: "Your save code is set: later submissions with this name / ID need the same code.",
       plan_dirty: "You changed “Your info” but haven't generated again; this is still the previous plan.", plan_dirty_go: "Generate again",
@@ -156,7 +191,7 @@
       dispatch: "Each wave", notes: "Check these", info: "Notes", tips: "Setting it up in game", model: "About the model",
       warn_jump: "{n} to check ↓", to_whatif: "What-if: more troops or better gear →",
       copy_head: "[Bear hunt plan] {name}", copy_hypo: "[What-if plan: not saved, not the recommended plan]", copy_changes: "What-if changes: {list}",
-      w_title: "What-if", w_intro: "Drag the sliders to see how troops, gear, gems and more change your damage. Trials aren't saved and don't change the recommended plan.",
+      w_title: "What-if", w_intro: "Move one slider at a time. Try adding archers to see how estimated damage changes from the recommended plan.",
       p_dmg: "Estimated damage (vs. recommended plan)", p_index: "Damage index {v} (recommended plan = 100)",
       st_base: "Showing the recommended plan. Try dragging a slider.",
       st_est: "Instant estimate: re-planned in your browser with the new numbers. Release for the server's exact re-plan.",
@@ -175,13 +210,16 @@
       p_noself: "You're not starting a rally: gear, gems, master attack and pets don't affect your damage (a rally uses the starter's stats).",
       p_note: "Damage is a model estimate: rally strengths and stat conversions are estimates, so read it for direction and rough size. Your rally heroes' own skills aren't modeled yet.",
       cv_title: "Damage curve",
-      cv_formula: "Formula: damage per march = rally multiplier × Σ troop types (type factor × stats factor × troops^α), averaging the α = 0.5 and α = 1 assumptions.",
+      cv_formula: "Formula: damage per march = rally multiplier × Σ troop types (type factor × stats factor × troops^α), weighting the α = 0.5 and α = 1 assumptions by probability.",
       cv_axes: "Up: damage index (recommended plan = 100)   Across: total of that troop type",
-      cv_now: "Dot = now ({v})", cv_ghost: "Dashed = recommended plan", cv_ref: "Gray line = 100",
+      cv_now: "Dot = now ({v})", cv_ghost: "Hollow dot = recommended plan's troops", cv_ref: "Gray line = 100",
       cv_tip_x: "At {n} troops (rest unchanged)",
-      cv_marg: "10,000 more troops, damage index: {list}.", cv_marg_best: "By the model, training more {type} pays off most.",
+      cv_marg: "Index change in points for 10,000 more troops of each type: {list}.", cv_marg_best: "By the model, training more {type} pays off most.",
       cv_marg_flat: "More troops barely change the estimate: they can't be sent and don't replace weaker troops.",
-      cv_break: "Where a line breaks: from there on you have enough troops for every march to reach the alliance's recommended {n}, so that minimum applies and the estimate drops a step (an alliance rule, not an error).",
+      cv_ineligible: "Below minimum",
+      cv_require: "The lines start where these marches can be filled. They need at least {total} troops in total, including {inf} infantry.",
+      cv_capacity: "At least one march has too little capacity to meet its minimum. Adjust marches or heroes and generate a new plan.",
+      cv_baseline: "The original plan falls below these minimums. Its damage sets the reference index of 100.",
       cv_hint: "Each line: the damage if only that troop type's total changes, everything else stays the same, and the marches are re-planned at every point. Flatter to the right = each extra troop adds less; once capacity is full, stronger troops replace weaker ones, so it still rises slowly. Drag a troop slider and its dot moves along its line while the other two lines shift.",
       cv_table: "Show values", cv_tcol: "Troops", cv_more: "How to read this chart",
       cv_aria: "Damage curve. Across: total of one troop type; up: damage index (recommended plan = 100). One line each for infantry, cavalry and archers. Current damage index {v}.",
@@ -200,15 +238,17 @@
   let lang = I18N.detect(navigator.languages || [navigator.language]);
   let meta = null;
   // Profile state, held in memory only.
-  let owned = {};                                   // id -> { s1: "", cap: "" }
+  let owned = {};                                   // id -> { s1: "" }
   let x0 = { inf: "auto", cav: "auto", arc: "auto" };
   let statsIn = emptyStats();
   const numberLocales = {};  // Remember the input language across UI language changes.
-  const gearLinked = { inf: true, cav: true, arc: true };   // Boots follow the helmet until edited independently.
+  const gearLinked = {};   // Boots, armor and gloves follow the helmet until each is edited on its own.
+  for (const ty of TYPES) gearLinked[ty] = { boots: true, armor: true, gloves: true };
   const s1Missing = new Set();                      // Heroes missing a first-skill level at the last validation.
   let errList = [];                                 // [{ id, text }]
   let errSeq = 0, srvErr = "", x0Msg = null;
   let srvErrSource = null, errMsgSource = null, fbNotice = null;
+  let recallNotice = null;                          // Last "load my last data" status, redrawn on language change.
   let dirty = false;                                // Inputs changed after generating the plan.
   let tab = "form";
   // Recommended plan and What-if state.
@@ -224,14 +264,22 @@
   let wiBuilt = false, sliders = [];
   // Damage curves.
   let cvY = null, cvState = null, cvTimer = 0, cvLast = 0, cvHoverPx = null;
+  let cvCost = 0;      // Duration of the last full redraw, used to slow redraws on slow devices.
+  let cvFocus = null;  // Troop type whose slider is being dragged; the other lines are dimmed.
   const cvCache = new Map();
   const cvRO = typeof ResizeObserver === "function" ? new ResizeObserver(() => scheduleCurve()) : null;
+  // On wide screens the chart follows the sliders just below the sticky damage readout, whose height depends on the language.
+  const roRO = typeof ResizeObserver === "function" ? new ResizeObserver((entries) => {
+    for (const e of entries) if (e.target.offsetHeight) byId("view-whatif").style.setProperty("--ro-h", e.target.offsetHeight + "px");
+  }) : null;
   const FB_MAX = 1000;
   let fbNameTouched = false;
 
   const $ = (s) => document.querySelector(s);
   const byId = (id) => document.getElementById(id);
-  const numberLocale = () => ({ zh: "zh-CN", en: "en-US", es: "es-ES", id: "id-ID", de: "de-DE", ru: "ru-RU" }[lang]);
+  // Arabic keeps the digits 0-9 so numbers read the same as the ones typed into the game.
+  const numberLocale = () => ({ zh: "zh-CN", en: "en-US", es: "es-ES", id: "id-ID", de: "de-DE", ru: "ru-RU",
+    ja: "ja-JP", ko: "ko-KR", pt: "pt-BR", ar: "ar-u-nu-latn" }[lang]);
   const fmt = (n) => Math.round(Number(n || 0)).toLocaleString(numberLocale());
   const digits = (v) => NI.integer(v) ?? String(v ?? "").normalize("NFKC").trim();
   const L = (o) => I18N.message(o, lang);
@@ -240,11 +288,15 @@
   const pct = (v) => Number(v).toLocaleString(numberLocale(), { maximumFractionDigits: 2, useGrouping: false });
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const sgn = (n, f) => (n > 0 ? "+" + f(n) : n < 0 ? "−" + f(-n) : "±0");
-  const paren = (s) => (lang === "zh" ? "（" + s + "）" : " (" + s + ")");
-  const listJoin = (arr) => arr.join(lang === "zh" ? "、" : ", ");
+  // Right-to-left pages keep signed numbers, arrows and percentages left to right inside an isolate.
+  const iso = (s) => (I18N.rtl(lang) ? "⁦" + s + "⁩" : s);
+  const fullWidth = () => lang === "zh" || lang === "ja";  // Full-width brackets, colon and list comma.
+  const gap = () => (fullWidth() ? "" : " ");  // Space between two sentences; none after a full-width 。
+  const sgn = (n, f) => iso(n > 0 ? "+" + f(n) : n < 0 ? "−" + f(-n) : "±0");
+  const paren = (s) => (fullWidth() ? "（" + s + "）" : " (" + s + ")");
+  const listJoin = (arr) => arr.join(fullWidth() ? "、" : lang === "ar" ? "، " : ", ");
   const enh = (p) => !!p && (p.rarity === "epic" || p.rarity === "legend");
-  const colon = () => (lang === "zh" ? "：" : ": ");
+  const colon = () => (fullWidth() ? "：" : ": ");
 
   function t(key, vars) {
     let s = (T[lang] && T[lang][key]) || T.zh[key] || key;
@@ -292,8 +344,14 @@
   // ---------- Static copy and language
   function applyLang() {
     document.documentElement.lang = lang;
+    document.documentElement.dir = I18N.rtl(lang) ? "rtl" : "ltr";
     document.title = t("title");
     document.querySelectorAll("[data-i18n]").forEach((n) => { n.textContent = t(n.dataset.i18n); });
+    // The product name is one long word; on narrow screens let it wrap only between its capitalized parts.
+    const h1 = $(".brand h1");
+    const parts = h1.textContent.replace(/([a-z])(?=[A-Z])/g, "$1\n").split("\n");
+    h1.textContent = "";
+    parts.forEach((w, i) => { if (i) h1.append(document.createElement("wbr")); h1.append(w); });
     $("#tabs").setAttribute("aria-label", t("tabs_label"));
     const lb = $("#languageSelect");
     lb.value = lang;
@@ -311,17 +369,19 @@
     if (meta) {
       $("#allianceLine").textContent = t("sub", { alliance: meta.alliance, server: meta.server });
       $("#topLabel").textContent = t("top_access");
-      $("#capHint").textContent = t("cap_hint", { cap: fmt(meta.default_hero_capacity) });
+      $("#joinLeadHint").textContent = gap() + t("join_lead_hint", { names: listJoin(meta.heroes.filter((h) => h.can_lead).map(hname)) });
+      $("#capHint").textContent = gap() + t("cap_hint", { cap: fmt(meta.default_hero_capacity) });
       fillMarches();
       renderHeroes();
-      renderCaps();
       renderAdvanced();
       relabelErrors();
     }
     fillFeedback();
     if (fbNotice) fbMessage(fbNotice.message, fbNotice.ok);
+    if (recallNotice) showRecall(recallNotice);
     if ($("#go").disabled) $("#go").textContent = t("calculating");
     if ($("#fbGo").disabled) $("#fbGo").textContent = t("fb_sending");
+    if ($("#recallBtn").disabled) $("#recallBtn").textContent = t("recall_busy");
     if (srvErr) renderErrSum();
     updateSubmitStatus();
     if (base) {
@@ -395,7 +455,7 @@
     box.textContent = "";
     for (const type of TYPES) {
       const list = meta.heroes.filter((x) => x.type === type);
-      box.append(el("section", { class: "hgroup", "aria-labelledby": "hg-" + type },
+      box.append(el("section", { class: "hgroup " + type, "aria-labelledby": "hg-" + type },
         el("h3", { class: "hgtitle", id: "hg-" + type },
           el("span", { class: "tmark " + type, "aria-hidden": "true" }), t(type + "_h"),
           el("span", { class: "hgcount", id: "hgc-" + type })),
@@ -446,7 +506,7 @@
 
   function toggleHero(id) {
     if (owned[id]) { delete owned[id]; s1Missing.delete(id); fixError("s1_" + id); }
-    else owned[id] = { s1: "", cap: "" };
+    else owned[id] = { s1: "" };
     const h = meta.heroes.find((x) => x.id === id);
     const old = document.querySelector('.hero[data-id="' + id + '"]');
     const card = heroCard(h);
@@ -457,7 +517,7 @@
 
   function setAll(on) {
     for (const h of meta.heroes) {
-      if (on && !owned[h.id]) owned[h.id] = { s1: "", cap: "" };
+      if (on && !owned[h.id]) owned[h.id] = { s1: "" };
       if (!on) delete owned[h.id];
     }
     if (!on) { s1Missing.clear(); errList = errList.filter((e) => !e.id.startsWith("s1_")); }
@@ -504,7 +564,6 @@
       }
     }
     renderHeroCount();
-    renderCaps();
     renderX0($("#self_rally").checked);   // Only own-rally hero options depend on the owned-hero selection.
     updateAdvNote();
     renderS1Error();
@@ -533,26 +592,13 @@
     }
   }
 
-  function renderCaps() {
-    const list = $("#capList");
-    list.textContent = "";
-    const mine = meta.heroes.filter((h) => owned[h.id]);
-    $("#capsBox").hidden = mine.length === 0;
-    for (const h of mine) {
-      const id = "cap_" + h.id;
-      const inp = el("input", {
-        id, inputmode: "numeric", autocomplete: "off", placeholder: fmt(meta.default_hero_capacity), value: owned[h.id].cap || "",
-        oninput: (e) => { owned[h.id].cap = digits(e.target.value); fixError(id); markDirty(); },
-      });
-      list.append(el("div", { class: "fld capfld", "data-f": id }, el("label", { for: id, text: hname(h) }), inp));
-    }
-  }
-
   // ---------- Own-rally heroes and stats (optional, collapsed initially)
   function emptyStats() {
-    const s = { gear: {}, excl: {}, lord: {}, gems: {}, set: "", master: "", hunt: "", gaze: "" };
+    const s = { gear: {}, gear_hp: {}, excl: {}, lord: {}, gems: {}, set: "", master: "", hunt: "", gaze: "" };
+    const piece = () => ({ rarity: "", plus: "", mastery: "" });
     for (const ty of TYPES) {
-      s.gear[ty] = [{ rarity: "", plus: "", mastery: "" }, { rarity: "", plus: "", mastery: "" }];   // Helmet and boots.
+      s.gear[ty] = [piece(), piece()];      // Helmet and boots: troop lethality.
+      s.gear_hp[ty] = [piece(), piece()];   // Armor and gloves: health only, recorded but not scored.
       s.excl[ty] = "";
       s.lord[ty] = "";
       s.gems[ty] = ["", "", "", "", "", ""];
@@ -574,7 +620,7 @@
     if (self) TYPES.forEach((ty) => { if (x0[ty] !== "auto") n++; });
     for (const ty of TYPES) {
       if (self) {
-        statsIn.gear[ty].forEach((p) => { if (p.rarity) n++; });
+        statsIn.gear[ty].concat(statsIn.gear_hp[ty]).forEach((p) => { if (p.rarity) n++; });
         if (statsIn.excl[ty] !== "") n++;
         if (String(statsIn.lord[ty]).trim()) n++;
         if (statsIn.gems[ty].some((x) => x !== "")) n++;
@@ -631,43 +677,53 @@
   }
 
   function statCol(ty, ms) {
-    const col = el("section", { class: "statcol", "aria-labelledby": "sc-" + ty });
+    const col = el("section", { class: "statcol " + ty, "aria-labelledby": "sc-" + ty });
     col.append(el("h4", { class: "sctitle", id: "sc-" + ty }, el("span", { class: "tmark " + ty, "aria-hidden": "true" }), t("st_col", { type: t(ty) })));
     // One row per gear piece: rarity, enhancement, and mastery.
     const gear = el("div", { class: "gear", role: "group", "aria-labelledby": "gl-" + ty, id: "gear_" + ty });
     gear.append(el("div", { class: "gearlabel", id: "gl-" + ty, text: t("st_gear") }));
     gear.append(el("div", { class: "gearhead", "aria-hidden": "true" },
       el("span"), el("span", { text: t("st_rarity") }), el("span", { text: t("st_plus") }), el("span", { text: t("st_mastery") })));
-    const ctl = [];
+    const ctl = {};
     const rarOpts = [["", t("r_blank")], ["none", t("r_none")], ["epic", t("r_epic")], ["legend", t("r_legend")]];
-    [0, 1].forEach((k) => {
-      const g = statsIn.gear[ty][k];
-      const part = t(k ? "boots" : "helmet");
-      const idp = "g_" + ty + "_" + k;
+    // Helmet and boots add troop lethality; armor and gloves add health only, so they are recorded but not scored.
+    // [piece, state array, index, element number]: helmet/boots keep ids g_<type>_0/1, armor/gloves use 2/3.
+    const slots = [["helmet", statsIn.gear[ty], 0, 0], ["boots", statsIn.gear[ty], 1, 1],
+      ["armor", statsIn.gear_hp[ty], 0, 2], ["gloves", statsIn.gear_hp[ty], 1, 3]];
+    const noteId = "gn-" + ty;
+    slots.forEach(([key, arr, i, n]) => {
+      const g = arr[i];
+      const part = t(key);
+      const idp = "g_" + ty + "_" + n;
+      const hp = n > 1 ? { "aria-describedby": noteId } : {};
       const sync = () => {
         c.plus.disabled = !enh(g);
         c.mast.disabled = g.rarity !== "legend";
       };
       const edited = () => {
-        if (k === 1) gearLinked[ty] = false;
-        else if (gearLinked[ty]) {   // Boots follow the helmet until edited independently.
-          Object.assign(statsIn.gear[ty][1], g);
-          const b = ctl[1];
-          if (b) { b.rar.value = g.rarity; b.plus.value = g.plus; b.mast.value = g.mastery; b.sync(); }
+        if (key !== "helmet") gearLinked[ty][key] = false;
+        else {   // Pieces not yet edited on their own copy the helmet.
+          for (const [fk, farr, fi] of slots.slice(1)) {
+            if (!gearLinked[ty][fk]) continue;
+            Object.assign(farr[fi], g);
+            const f = ctl[fk];
+            if (f) { f.rar.value = g.rarity; f.plus.value = g.plus; f.mast.value = g.mastery; f.sync(); }
+          }
         }
         updateAdvNote();
         markDirty();
       };
       const c = {};
       c.rar = select(rarOpts, g.rarity, (v) => { g.rarity = v; sync(); edited(); },
-        { id: idp + "_r", "aria-label": t(ty) + " " + part + " · " + t("st_rarity") });
+        Object.assign({ id: idp + "_r", "aria-label": t(ty) + " " + part + " · " + t("st_rarity") }, hp));
       c.plus = el("input", { id: idp + "_p", inputmode: "numeric", autocomplete: "off", value: g.plus, "aria-label": t(ty) + " " + part + " · " + t("st_plus"),
         oninput: (e) => { g.plus = digits(e.target.value); fixError(e.target.id); edited(); } });
       c.mast = el("input", { id: idp + "_m", inputmode: "numeric", autocomplete: "off", value: g.mastery, "aria-label": t(ty) + " " + part + " · " + t("st_mastery"),
         oninput: (e) => { g.mastery = digits(e.target.value); fixError(e.target.id); edited(); } });
       c.sync = sync;
-      ctl.push(c);
+      ctl[key] = c;
       sync();
+      if (key === "armor") gear.append(el("p", { class: "gearnote", id: noteId, text: t("gear_hp_note") }));
       gear.append(el("div", { class: "gearrow" }, el("span", { class: "gname", "aria-hidden": "true", text: part }), c.rar,
         el("label", { class: "gearfield" }, el("span", { text: t("st_plus") }), c.plus),
         el("label", { class: "gearfield" }, el("span", { text: t("st_mastery") }), c.mast)));
@@ -864,7 +920,7 @@
     else if (!/^\d+$/.test(baseCap)) addErr("base", t("e_int", { v: fmt(86000) }), t("base") + colon() + t("e_int", { v: fmt(86000) }));
     const heroes = {};
     const mine = meta.heroes.filter((h) => owned[h.id]);
-    for (const h of mine) {   // Validate skill selectors before collapsed capacities to match page order.
+    for (const h of mine) {
       if (!h.can_lead || owned[h.id].s1) continue;
       s1Missing.add(h.id);
       errList.push({ id: "s1_" + h.id, text: t("e_s1_item", { hero: hname(h) }), msg: "" });
@@ -872,11 +928,9 @@
       if (s) { s.setAttribute("aria-invalid", "true"); descAdd(s, "heroes-err"); }
     }
     for (const h of mine) {
-      const cap = owned[h.id].cap;
-      if (cap && !/^\d+$/.test(cap)) addErr("cap_" + h.id, t("e_cap"), hname(h) + colon() + t("e_cap"));
       if (s1Missing.has(h.id)) continue;
-      heroes[h.id] = { cap: cap || meta.default_hero_capacity };
-      if (h.can_lead) heroes[h.id].s1 = Number(owned[h.id].s1);
+      heroes[h.id] = { cap: meta.default_hero_capacity };   // Every hero counts as level 80; the page does not ask per hero.
+      if (owned[h.id].s1) heroes[h.id].s1 = Number(owned[h.id].s1);
     }
     renderS1Error();
     const stats = collectStats();
@@ -896,19 +950,19 @@
 
   function collectStats() {
     const ms = meta.stats;
-    const out = { gear: {}, excl: {}, lord: {}, gems: {} };
+    const out = { gear: {}, gear_hp: {}, excl: {}, lord: {}, gems: {} };
     const self = $("#self_rally").checked;
     if (!self) return { hunt: statsIn.hunt };
     for (const ty of TYPES) {
-      const pieces = statsIn.gear[ty].map((g, k) => {
+      const pieces = (arr, names, base) => arr.map((g, k) => {
         if (!g.rarity) return null;
-        const part = t(k ? "boots" : "helmet");
+        const part = t(names[k]);
         let ok = true;
         const chk = (key, v, max) => {
           if (v === "" || (/^\d+$/.test(v) && Number(v) <= max)) return;
           ok = false;
           if (!self) return;   // Hidden own-rally fields are neither validated nor submitted.
-          const id = "g_" + ty + "_" + k + "_" + key;
+          const id = "g_" + ty + "_" + (base + k) + "_" + key;
           const label = t(ty) + " " + part + " " + (key === "p" ? t("st_plus") : t("st_mastery"));
           addErr(id, label + colon() + t("e_range", { min: 0, max }), null, byId("gear_" + ty));
         };
@@ -917,7 +971,10 @@
         // Submit only applicable gear fields; keep inactive values in memory for later rarity changes.
         return ok ? { rarity: g.rarity, plus: enh(g) ? g.plus : "", mastery: g.rarity === "legend" ? g.mastery : "" } : null;
       });
-      out.gear[ty] = pieces.every((p) => p === null) ? null : pieces;
+      const gear = pieces(statsIn.gear[ty], ["helmet", "boots"], 0);
+      out.gear[ty] = gear.every((p) => p === null) ? null : gear;
+      const hp = pieces(statsIn.gear_hp[ty], ["armor", "gloves"], 2);   // Saved for the admin; the engine ignores health.
+      out.gear_hp[ty] = hp.every((p) => p === null) ? null : hp;
       out.excl[ty] = statsIn.excl[ty];
       const lv = sumText(statsIn.lord[ty], numberLocales["lord_" + ty] || lang);
       if (Number.isNaN(lv)) {
@@ -994,7 +1051,10 @@
     const sim = result.sim;
     const d0 = BM.dvals(sim, planOf(result), sim.S);
     const A = BM.anchor(sim, d0, { sim, plan: planOf(result), inv: sim.inventory, S0: sim.S, P0: sim.P });
-    base = { payload: body, result, d0, sv: null, A };
+    base = { payload: body, result, d0, sv: null, A, requirements: BM.curveRequirements(sim) };
+    const referenceDamage = sim.scen.map(([, , j]) => 1 / sim.cal[j]);
+    base.modelPoints = 100 * BM.ratio(sim, d0, referenceDamage, sim.P, 1);
+    base.reportDamage = null;
     base.sv = initialSv(result);
     cur = derive(clone(base.sv));
     exact = { result, sv: clone(base.sv), inv: clone(cur.inv), eff: clone(cur.eff), A };
@@ -1026,6 +1086,53 @@
     return t("r_summary", { n: res.marches.length, used: fmt(used) }) + (idle ? t("r_idle", { idle: fmt(idle) }) : "");
   }
 
+  // Plan headline numbers as tiles: marches, troops sent, troops left at home.
+  function damageUnit() {
+    return t(base.reportDamage === null ? "model_pts" : "damage_est");
+  }
+
+  function damageValue(index, compact = false) {
+    const n = index / 100 * (base.reportDamage ?? base.modelPoints);
+    return n.toLocaleString(numberLocale(), {
+      notation: compact ? "compact" : "standard",
+      maximumFractionDigits: compact || base.reportDamage === null ? 1 : 0,
+    });
+  }
+
+  function marchDamage(res) {
+    const sim = res.sim, plan = planOf(res);
+    const total = BM.ratio(base.result.sim, BM.dvals(sim, plan, sim.S), base.d0, sim.P, base.result.sim.P);
+    return BM.shares(sim, plan, sim.S).map((share) => 100 * total * share);
+  }
+
+  function damageScale() {
+    const input = el("input", { type: "number", min: 1, step: 1, max: Number.MAX_SAFE_INTEGER, inputmode: "numeric" });
+    input.value = base.reportDamage ?? "";
+    const form = el("form", { class: "damage-scale" },
+      el("label", {}, t("reported_total"), input),
+      el("button", { type: "submit", class: "btn small", text: t("apply_scale") }));
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      base.reportDamage = input.value === "" ? null : input.valueAsNumber;
+      renderPlan();
+      if (wiBuilt) buildWhatif();
+      const panel = byId(tab === "whatif" ? "view-whatif" : "view-plan");
+      const control = panel.querySelector(".damage-scale");
+      control.closest("details").open = true;
+      control.querySelector("button").focus({ preventScroll: true });
+    });
+    return el("details", { class: "more scale-info" },
+      el("summary", { text: t("report_field") }), el("p", { class: "help", text: t("report_hint") }), form);
+  }
+
+  function kpiTiles(res) {
+    const used = TYPES.reduce((a, k) => a + res.used[k], 0);
+    const idle = TYPES.reduce((a, k) => a + res.idle[k], 0);
+    const tile = (label, value, cls) => el("div", { class: "kpi" + (cls ? " " + cls : "") }, el("dt", { text: label }), el("dd", { text: value }));
+    return el("dl", { class: "kpis" }, tile(t("kpi_marches"), fmt(res.marches.length)), tile(t("kpi_used"), fmt(used)),
+      tile(t("kpi_idle"), fmt(idle), idle ? "" : "zero"));
+  }
+
   function renderPlan() {
     const v = $("#view-plan");
     const res = base.result;
@@ -1033,54 +1140,72 @@
     const copyBtn = el("button", { type: "button", class: "btn primary", id: "copyBtn", text: t("copy") });
     const copyMsg = el("p", { class: "copymsg", id: "copyMsg", role: "status", "aria-live": "polite" });
     copyBtn.addEventListener("click", () => copyPlan(copyBtn, copyMsg, res, null));
-    v.append(el("div", { class: "planhead" },
-      el("div", { class: "ph-text" },
-        el("h2", { id: "planTitle", tabindex: "-1", text: t("r_title", { name: res.player.name }) }),
-        el("p", { class: "ph-sum", text: summaryText(res) })),
-      el("div", { class: "ph-actions" }, copyBtn,
-        el("button", { type: "button", class: "btn", id: "editBtn", text: t("edit"), onclick: () => setTab("form", true) }))));
-    v.append(copyMsg);
+    const head = el("section", { class: "pcard planhead-card", "aria-labelledby": "planTitle" },
+      el("div", { class: "planhead" },
+        el("div", { class: "ph-text" }, el("h2", { id: "planTitle", tabindex: "-1", text: t("r_title", { name: res.player.name }) })),
+        el("div", { class: "ph-actions" }, copyBtn,
+          el("button", { type: "button", class: "btn", id: "editBtn", text: t("edit"), onclick: () => setTab("form", true) }))),
+      kpiTiles(res), el("p", { class: "damage-total", text: damageUnit() + " · " + damageValue(100) }), damageScale(), copyMsg);
     // Show actionable save failures or a newly configured save code only.
-    if (saveInfo && !saveInfo.saved) v.append(el("p", { class: "callout warn", text: L(saveInfo.msg) || t("e_server") }));
-    else if (saveInfo && saveInfo.pinSet) v.append(el("p", { class: "saveline", text: t("saved_pin") }));
-    v.append(el("p", { class: "callout", id: "planDirty", hidden: !dirty },
+    if (saveInfo && !saveInfo.saved) head.append(el("p", { class: "callout warn", text: L(saveInfo.msg) || t("e_server") }));
+    else if (saveInfo && saveInfo.pinSet) head.append(el("p", { class: "saveline", text: t("saved_pin") }));
+    head.append(el("p", { class: "callout", id: "planDirty", hidden: !dirty },
       t("plan_dirty") + " ", el("button", { type: "button", class: "linkbtn", text: t("plan_dirty_go"), onclick: () => setTab("form", true) })));
     const warns = res.notes.filter((n) => n.level === "warn");
     if (warns.length) {
-      v.append(el("p", { class: "warnjump" }, el("button", { type: "button", class: "linkbtn", text: t("warn_jump", { n: warns.length }), onclick: () => {
+      head.append(el("p", { class: "warnjump" }, el("button", { type: "button", class: "linkbtn", text: t("warn_jump", { n: warns.length }), onclick: () => {
         const n = byId("notesBox");
         n.scrollIntoView({ behavior: "smooth", block: "start" });
         n.focus({ preventScroll: true });
       } })));
     }
-    v.append(marchTable(res, null, "pm", openRows));
-    v.append(el("section", { class: "psec", "aria-labelledby": "h-dispatch" },
+    v.append(head);
+    // The guide goes below the table so the phone's first screen still reaches the first march.
+    v.append(el("div", { class: "pcard pmarches" },
+      marchTable(res, null, "pm", openRows), el("p", { class: "help", text: t("plan_guide") })));
+    const grid = el("div", { class: "pgrid" + (res.notes.length ? " two" : "") });
+    grid.append(el("section", { class: "pcard psec", "aria-labelledby": "h-dispatch" },
       el("h3", { id: "h-dispatch", text: t("dispatch") }),
       el("ol", { class: "steps" }, res.dispatch.map((n) => el("li", { text: L(n) })))));
     const infos = res.notes.filter((n) => n.level !== "warn");
     if (res.notes.length) {
-      const sec = el("section", { class: "psec", id: "notesBox", tabindex: "-1", "aria-labelledby": "h-notes" });
+      const sec = el("section", { class: "pcard psec", id: "notesBox", tabindex: "-1", "aria-labelledby": "h-notes" });
       sec.append(el("h3", { id: "h-notes", text: warns.length ? t("notes") : t("info") }));
       if (warns.length) sec.append(el("ul", { class: "callout warn notelist" }, warns.map((n) => el("li", { text: L(n) }))));
       if (infos.length) sec.append(el("ul", { class: "notelist info" }, infos.map((n) => el("li", { text: L(n) }))));
-      v.append(sec);
+      grid.append(sec);
     }
-    v.append(el("details", { class: "more psec" }, el("summary", { text: t("tips") }),
-      el("ul", { class: "tips" }, res.tips.map((n) => el("li", { text: L(n) })))));
-    v.append(el("details", { class: "more psec" }, el("summary", { text: t("model") }), el("p", { class: "model", text: L(res.model) })));
-    v.append(el("p", { class: "towhatif" }, el("button", { type: "button", class: "btn", text: t("to_whatif"), onclick: () => setTab("whatif", true) })));
+    v.append(grid);
+    v.append(el("div", { class: "pcard pmore" },
+      el("details", { class: "more" }, el("summary", { text: t("tips") }), el("ul", { class: "tips" }, res.tips.map((n) => el("li", { text: L(n) })))),
+      el("details", { class: "more" }, el("summary", { text: t("model") }), el("p", { class: "model", text: L(res.model) })),
+      el("p", { class: "towhatif" }, el("button", { type: "button", class: "btn", text: t("to_whatif"), onclick: () => setTab("whatif", true) }))));
+  }
+
+  // Troop mix of a march as three proportional segments; the cells beside it carry the numbers.
+  function mixBar(x) {
+    const bar = el("span", { class: "mbar", "aria-hidden": "true" });
+    for (const ty of TYPES) {
+      if (!(x.troops[ty] > 0)) continue;
+      const seg = el("span", { class: ty });
+      seg.style.flexGrow = String(x.troops[ty]);
+      bar.append(seg);
+    }
+    return bar;
   }
 
   // One row per march; expand the destination for heroes, capacity, and in-game percentages.
   function marchTable(res, ref, pre, open) {
     const top = strongestIndex(res);
+    const damage = marchDamage(res);
     // Explicit table roles preserve screen-reader structure when mobile CSS changes display layout.
     const tbl = el("table", { class: "mtable" + (ref ? " withdelta" : ""), role: "table" });
     tbl.append(el("thead", { role: "rowgroup" }, el("tr", { role: "row" },
       el("th", { scope: "col", role: "columnheader", class: "c-march", text: t("col_march") }),
       TYPES.map((ty) => el("th", { scope: "col", role: "columnheader", class: "num" }, el("span", { class: "tmark " + ty, "aria-hidden": "true" }),
         el("span", { class: "full", text: t(ty) }), el("span", { class: "short", "aria-hidden": "true", text: t(ty + "_s") }))),
-      el("th", { scope: "col", role: "columnheader", class: "num c-tot", text: t("col_total") }))));
+      el("th", { scope: "col", role: "columnheader", class: "num c-tot", text: t("col_total") }),
+      el("th", { scope: "col", class: "num dmg-col", role: "columnheader", text: t("damage_est") }))));
     const tb = el("tbody", { role: "rowgroup" });
     res.marches.forEach((x, i) => {
       const did = pre + "-d" + i;
@@ -1105,9 +1230,11 @@
           ref ? el("span", { class: "dl" + (dv > 0 ? " up" : dv < 0 ? " down" : ""), text: dv ? sgn(dv, fmt) : "±0" }) : null);
       };
       tb.append(el("tr", { class: "mrow" + (i === top ? " top" : "") + (x.role === "self" ? " self" : ""), role: "row" },
-        el("th", { scope: "row", role: "rowheader", class: "c-march" }, btn), TYPES.map(cell),
-        el("td", { class: "num c-tot", role: "cell" }, el("span", { class: "nv", text: fmt(x.total) }))));
-      tb.append(el("tr", { class: "mdetail", id: did, hidden: !isOpen, role: "row" }, el("td", { colspan: 5, role: "cell" }, marchDetail(x))));
+        el("th", { scope: "row", role: "rowheader", class: "c-march" }, btn, mixBar(x)), TYPES.map(cell),
+        el("td", { class: "num c-tot", role: "cell" }, el("span", { class: "nv", text: fmt(x.total) })),
+        el("td", { class: "num dmg-col", role: "cell", title: damageUnit() + " · " + damageValue(damage[i]) },
+          el("span", { class: "nv", text: damageValue(damage[i], base.reportDamage !== null) }))));
+      tb.append(el("tr", { class: "mdetail", id: did, hidden: !isOpen, role: "row" }, el("td", { colspan: 6, role: "cell" }, marchDetail(x))));
     });
     tbl.append(tb);
     const wrap = el("div", { class: "mwrap" }, tbl);
@@ -1154,14 +1281,15 @@
     const lines = [t("copy_head", { name: res.player.name }) + (hypoSv ? " " + t("copy_hypo") : "")];
     if (hypoSv) {
       const ch = sliderChanges(hypoSv);
-      if (ch.length) lines.push(t("copy_changes", { list: ch.join(lang === "zh" ? "；" : "; ") }));
+      if (ch.length) lines.push(t("copy_changes", { list: ch.join(lang === "zh" ? "；" : lang === "ja" ? "、" : lang === "ar" ? "؛ " : "; ") }));
     }
-    for (const x of res.marches) {
+    const damage = marchDamage(res);
+    for (const [i, x] of res.marches.entries()) {
       const hs = x.heroes.map((h) => hname(h) + (h.lead ? "*" : "")).join("+") || t("no_heroes");
       const leaders = x.leaders ? paren(x.leaders) : "";   // Match the page's locale-specific parentheses and spacing.
       lines.push(x.name + " " + L(x.role_label) + leaders + colon() + hs + " | " +
         t("inf") + " " + fmt(x.troops.inf) + " " + t("cav") + " " + fmt(x.troops.cav) + " " + t("arc") + " " + fmt(x.troops.arc) +
-        " = " + fmt(x.total));
+        " = " + fmt(x.total) + " | " + damageUnit() + " · " + damageValue(damage[i]));
     }
     lines.push("* = " + t("lead"));
     return lines.join("\n");
@@ -1249,12 +1377,22 @@
     return { Sm: BM.sMatrix(s0, st.S), P: st.P, key: JSON.stringify([TYPES.map((ty) => st.S[ty].toFixed(10)), st.P.toFixed(10)]) };
   }
 
+  function comparable(inv) {
+    return inv.inf >= BM.curveMinimum(base.requirements, inv, "inf");
+  }
+
+  function requirementText() {
+    const r = base.requirements;
+    return r.capacityOK ? t("cv_require", { total: fmt(r.total), inf: fmt(r.inf) }) : t("cv_capacity");
+  }
+
   // Cache damage for the current slider state (recommended plan = 1).
   function currentEstimate() {
     const A = anchorNow();
     const sp = curSP();
     const key = A.id + "|" + TYPES.map((ty) => cur.inv[ty]).join(",") + "|" + sp.key;
     if (estMemo && estMemo.key === key) return estMemo;
+    if (!comparable(cur.inv)) return { A, sp, r: null, plan: null };
     const e = BM.estimate(A, cur.inv, sp.Sm, sp.P, lastPlan);
     lastPlan = e.plan;
     estMemo = { key, r: e.r, plan: e.plan, A, sp };
@@ -1265,6 +1403,7 @@
     if (same(cur.sv, base.sv)) mode = "base";
     else if (same(cur.sv, exact.sv) && exact.result !== base.result) mode = "exact";
     else mode = "estimate";
+    if (byId("wiPlan").dataset.eligible !== String(comparable(cur.inv))) renderWhatifPlan();
     renderReadout();
   }
 
@@ -1272,6 +1411,12 @@
     clearTimeout(timer);
     const key = JSON.stringify(cur.sv);
     if (same(cur.sv, base.sv)) { backToBase(); return; }
+    if (!comparable(cur.inv)) {
+      if (ctrl) ctrl.abort();
+      seq++;
+      renderWhatifPlan();
+      return;
+    }
     if (cache.has(key)) { useExact(cache.get(key), clone(cur.sv)); return; }
     timer = setTimeout(runWhatif, 250);
   }
@@ -1300,6 +1445,7 @@
 
   async function runWhatif() {
     const my = ++seq;
+    if (!comparable(cur.inv)) return;
     const sv = clone(cur.sv);
     const body = clone(base.payload);
     if (body.player) delete body.player.pin;      // Unsaved What-if requests do not need a save code.
@@ -1358,14 +1504,14 @@
           defs.push({
             key: "plus_" + ty, group: "hero", label: t("sl_plus", { hero: hname(slot) }), cls: ty,
             min: -Math.max(...ps), max: topP - Math.min(...ps), step: 1,
-            text: (v) => (v ? plusText(e0.gear[ty], 0) + " → " + plusText(e0.gear[ty], v) : plusText(e0.gear[ty], 0)),
+            text: (v) => iso(v ? plusText(e0.gear[ty], 0) + " → " + plusText(e0.gear[ty], v) : plusText(e0.gear[ty], 0)),
           });
         }
         if (slot.excl) {
           defs.push({
             key: "excl_" + ty, group: "hero", label: t("sl_excl", { hero: hname(slot) }), cls: ty,
             min: e0.excl[ty] === null ? -1 : 0, max: s.tables.max_excl, step: 1,
-            text: (v) => (v < 0 ? t("sl_excl_ref") : "+" + v),
+            text: (v) => (v < 0 ? t("sl_excl_ref") : iso("+" + v)),
           });
         } else {
           defs.push({ key: "noexcl_" + ty, group: "hero", note: t("no_excl", { hero: hname(slot) }) });
@@ -1385,18 +1531,18 @@
         const a0 = Number(e0.lord[ty]);
         defs.push({
           key: "lord_" + ty, group: "lord", label: t("sl_lord", { type: t(ty) }), cls: ty,
-          min: -Math.floor(a0 * 2) / 2, max: 60, step: 0.5, text: (v) => pct(a0) + "% → " + pct(Math.max(0, a0 + v)) + "%",
+          min: -Math.floor(a0 * 2) / 2, max: 60, step: 0.5, text: (v) => iso(pct(a0) + "% → " + pct(Math.max(0, a0 + v)) + "%"),
         });
       }
       const m0 = Number(e0.master);
       defs.push({ key: "master", group: "master", label: t("sl_master"), min: -Math.floor(m0 * 4) / 4, max: 20, step: 0.25,
-        text: (v) => pct(m0) + "% → " + pct(Math.max(0, m0 + v)) + "%" });
+        text: (v) => iso(pct(m0) + "% → " + pct(Math.max(0, m0 + v)) + "%") });
     }
     defs.push({ key: "hunt", group: "master", label: t("sl_hunt"), min: 0, max: s.tables.hunt.length - 1, step: 1,
-      text: (v) => "Lv" + v + paren("+" + pct(s.tables.hunt[v]) + "%") });
+      text: (v) => iso("Lv" + v + paren("+" + pct(s.tables.hunt[v]) + "%")) });
     if (hasSelf) {
       defs.push({ key: "gaze", group: "master", label: t("sl_gaze"), min: 0, max: s.tables.gaze.length - 1, step: 1,
-        text: (v) => "Lv" + v + paren("−" + pct(s.tables.gaze[v]) + "%") });
+        text: (v) => iso("Lv" + v + paren("−" + pct(s.tables.gaze[v]) + "%")) });
     }
     return defs;
   }
@@ -1407,11 +1553,15 @@
     const out = el("output", { for: id, class: "sval" });
     const inp = el("input", { type: "range", id, min: d.min, max: d.max, step: d.step, class: d.cls ? "r-" + d.cls : null });
     inp.value = cur.sv[d.key];
+    // The track fills up to the thumb in the troop color; a dot marks the recommended plan's value.
+    const span = (Number(d.max) - Number(d.min)) || 1;
+    if (typeof base.sv[d.key] === "number") inp.style.setProperty("--b", ((base.sv[d.key] - d.min) / span).toFixed(4));
     const show = () => {
       const v = Number(inp.value);
       out.textContent = d.text(v);
       inp.setAttribute("aria-valuetext", d.text(v));
       out.classList.toggle("changed", v !== base.sv[d.key]);
+      inp.style.setProperty("--p", ((v - d.min) / span).toFixed(4));
     };
     inp.addEventListener("input", () => {
       cur = derive(Object.assign(clone(cur.sv), { [d.key]: Number(inp.value) }));
@@ -1419,6 +1569,20 @@
       onSlide();
     });
     inp.addEventListener("change", onRelease);
+    const focusTy = (/^inv_(inf|cav|arc)$/.exec(d.key) || [])[1];
+    if (focusTy) {   // While a troop slider is held, keep its line in front and dim the others.
+      inp.addEventListener("pointerdown", () => {
+        cvFocus = focusTy;
+        const end = () => {
+          window.removeEventListener("pointerup", end);
+          window.removeEventListener("pointercancel", end);
+          cvFocus = null;
+          scheduleCurve(true);
+        };
+        window.addEventListener("pointerup", end);
+        window.addEventListener("pointercancel", end);
+      });
+    }
     show();
     sliders.push({ d, inp, show });
     return el("div", { class: "srow" }, el("div", { class: "shead" },
@@ -1430,9 +1594,9 @@
     v.textContent = "";
     sliders = [];
     const s = base.result.sim;
-    v.append(el("div", { class: "wihead" },
+    v.append(el("div", { class: "wihead wcard" },
       el("h2", { id: "wiTitle", tabindex: "-1", text: t("w_title") }),
-      el("p", { class: "help", text: t("w_intro") })));
+      el("p", { class: "help", text: t("w_intro") }), damageScale()));
     v.append(el("div", { class: "readout", id: "readout" },
       el("div", { class: "ro-num" },
         el("span", { class: "ro-label", text: t("p_dmg") }),
@@ -1442,6 +1606,7 @@
       // Use aria-disabled at the recommendation so keyboard focus remains on the reset control.
       el("button", { type: "button", class: "btn small", id: "wiReset", text: t("reset"),
         onclick: (e) => { if (e.currentTarget.getAttribute("aria-disabled") !== "true") resetSliders(); } })));
+    if (roRO) { roRO.disconnect(); roRO.observe(byId("readout")); }
     const sl = el("div", { class: "wisliders" });
     const defs = sliderDefs();
     const groups = [["troops", t("g_troops"), true], ["hero", t("g_hero"), WIDE.matches], ["lord", t("g_lord"), WIDE.matches],
@@ -1473,28 +1638,32 @@
   function renderReadout() {
     if (!wiBuilt || !base) return;
     const ev = currentEstimate();
-    const d = (ev.r - 1) * 100;
+    const relative = ev.r !== null && comparable(base.result.sim.inventory);
+    const d = relative ? (ev.r - 1) * 100 : 0;
     const flat = Math.abs(d) < 0.05;
     const big = $("#rbig");
-    big.textContent = flat ? "±0.0%" : (d > 0 ? "+" : "−") + Math.abs(d).toFixed(1) + "%";
+    big.textContent = !relative ? "—" : iso(flat ? "±0.0%" : (d > 0 ? "+" : "−") + Math.abs(d).toFixed(1) + "%");
     big.className = "rbig " + (flat ? "flat" : d > 0 ? "up" : "down");
-    $("#rsub").textContent = t("p_index", { v: (ev.r * 100).toFixed(1) });
+    $("#readout").dataset.trend = flat ? "flat" : d > 0 ? "up" : "down";
+    $("#rsub").textContent = ev.r === null ? t("cv_ineligible") : damageUnit() + " · " + damageValue(ev.r * 100);
     const status = { base: t("st_base"), estimate: t("st_est"), pending: t("st_pending"), exact: t("st_exact"),
       error: t("st_err", { msg: errMsg }) }[mode];
     const st = $("#rstatus");
-    st.textContent = status;
+    st.textContent = ev.r === null ? requirementText() : status;
     st.className = "rstatus " + mode;
     const rb = $("#wiReset");
     rb.setAttribute("aria-disabled", String(mode === "base"));
     const sh = $("#shares");
     sh.textContent = "";
-    const shares = BM.shares(ev.A.ctx.sim, ev.plan, ev.sp.Sm);
+    sh.closest("details").hidden = ev.plan === null;
+    const shares = ev.plan ? BM.shares(ev.A.ctx.sim, ev.plan, ev.sp.Sm) : [];
     const mx = Math.max(...shares, 1e-9);
-    base.result.marches.forEach((x, i) => {
+    shares.forEach((share, i) => {
+      const x = base.result.marches[i];
       const fill = el("span", { class: "sfill" });
-      fill.style.width = Math.round(shares[i] / mx * 100) + "%";
+      fill.style.width = Math.round(share / mx * 100) + "%";
       sh.append(el("div", { class: "share" }, el("span", { class: "sname", text: x.name }), el("span", { class: "sbar" }, fill),
-        el("span", { class: "spct", text: (shares[i] * 100).toFixed(1) + "%" })));
+        el("span", { class: "spct", text: (share * 100).toFixed(1) + "%" })));
     });
     const coef = $("#x0coef");
     if (coef && base.result.sim.self >= 0) {
@@ -1509,6 +1678,12 @@
     if (!box) return;
     box.textContent = "";
     box.append(el("h3", { id: "h-wiplan", text: t("w_plan") }));
+    const eligible = comparable(cur.inv);
+    box.dataset.eligible = String(eligible);
+    if (!eligible) {
+      box.append(el("p", { class: "help", text: requirementText() }));
+      return;
+    }
     const hypo = exact.result !== base.result;
     if (!hypo) {
       box.append(el("p", { class: "help", text: mode === "pending" ? t("w_plan_wait") : t("w_plan_same") }));
@@ -1544,15 +1719,16 @@
     if (text !== undefined) e.textContent = text;
     return e;
   }
-  const compact = (v) => (v === 0 ? "0" : lang === "zh" ? Math.round(v / 1000) / 10 + "万" : Math.round(v / 1000) + "K");
-  const signed = (g) => (Math.abs(g) < 0.05 ? "±0" : (g > 0 ? "+" : "−") + Math.abs(g).toFixed(1));
+  const compact = (v) => (v === 0 ? "0" : fullWidth() ? Math.round(v / 1000) / 10 + "万"
+    : lang === "ko" ? Math.round(v / 1000) / 10 + "만" : Math.round(v / 1000) + "K");
+  const signed = (g) => iso(Math.abs(g) < 0.05 ? "±0" : (g > 0 ? "+" : "−") + Math.abs(g).toFixed(1));
   const stepFor = (span, most, steps) => steps.find((x) => span / x <= most) || steps[steps.length - 1];
 
   function buildCurve() {
     const c = el("section", { class: "curve", id: "curveCard", "aria-labelledby": "cvTitle" });
-    c.append(el("h3", { id: "cvTitle", text: t("cv_title") }));
+    c.append(el("h3", { id: "cvTitle", text: t("damage_est") }));
     c.append(el("div", { class: "clegend" }));
-    c.append(el("p", { class: "caxes", text: t("cv_axes") }));
+    c.append(el("p", { class: "caxes", text: t("cv_tcol") + " (X) · " + damageUnit() + " (Y)" }));
     const plot = el("div", { class: "cplot" }, el("div", { class: "ctip", hidden: true }));
     c.append(plot);
     c.append(el("p", { class: "cmarg" }));
@@ -1567,23 +1743,22 @@
     return c;
   }
 
-  // Redraw at most every 120 ms during dragging; update readouts immediately.
+  // Redraw at most every 120 ms during dragging (or twice the last redraw time on slow devices); update readouts immediately.
   // Avoid requestAnimationFrame, which can leave curves stale in hidden/background views.
   function scheduleCurve(now) {
     if (cvTimer) return;
-    const wait = now ? 0 : Math.max(0, 120 - (Date.now() - cvLast));
+    const wait = now ? 0 : Math.max(0, Math.max(120, 2 * cvCost) - (Date.now() - cvLast));
     cvTimer = setTimeout(renderCurve, wait);
   }
 
   // A cached curve depends on the anchor, other troop counts, and stats, not its own current count.
   function curveLine(A, inv, sp, ty, xs) {
     const others = TYPES.filter((o) => o !== ty).map((o) => inv[o]).join(",");
-    const key = A.id + "|" + ty + "|" + others + "|" + sp.key + "|" + xs.length + "|" + xs[xs.length - 1];
+    const key = A.id + "|" + ty + "|" + others + "|" + sp.key + "|" + xs.join(",");
     let v = cvCache.get(key);
     if (!v) {
       const ys = BM.curve(A, inv, sp.Sm, sp.P, ty, xs);
-      const lbs = xs.map((x) => (BM.limits(A.ctx.sim, Object.assign({}, inv, { [ty]: x })).lbs ? 1 : 0));
-      v = { xs, ys, lbs };
+      v = { xs, ys };
       cvCache.set(key, v);
       if (cvCache.size > 90) cvCache.delete(cvCache.keys().next().value);
     }
@@ -1591,48 +1766,37 @@
   }
 
   function curveData() {
-    const s0 = base.result.sim, inv0 = s0.inventory;
+    const inv0 = base.result.sim.inventory;
     const ev = currentEstimate();
-    const changed = !same(cur.sv, base.sv);
     const xmax = {};
     TYPES.forEach((ty) => { xmax[ty] = inv0[ty] + invRoom(inv0[ty]); });
     const XM = Math.max(...TYPES.map((ty) => xmax[ty]));
     const N = 72;
     const grid = Array.from({ length: N + 1 }, (_, k) => Math.round(XM * k / N));
-    const xsFor = (ty) => grid.filter((x) => x < xmax[ty]).concat([xmax[ty]]);
-    const lines = {}, ghosts = {};
+    // While a troop slider is held, the dimmed lines use every other point to keep dragging smooth.
+    const lines = {}, xmin = {};
     for (const ty of TYPES) {
-      lines[ty] = curveLine(ev.A, cur.inv, ev.sp, ty, xsFor(ty));
-      if (changed) ghosts[ty] = curveLine(base.A, inv0, { Sm: s0.S, P: s0.P, key: "base" }, ty, xsFor(ty));
+      const start = BM.curveMinimum(base.requirements, cur.inv, ty);
+      xmin[ty] = start;
+      const xs = grid.filter((x, k) => x > start && x < xmax[ty] && (!cvFocus || ty === cvFocus || k % 2 === 0));
+      if (start <= xmax[ty]) xs.unshift(start);
+      if (start < xmax[ty]) xs.push(xmax[ty]);
+      lines[ty] = curveLine(ev.A, cur.inv, ev.sp, ty, xs);
     }
-    return { ev, changed, xmax, XM, inv0, lines, ghosts, now: 100 * ev.r };
-  }
-
-  // Break curves at transitions where the recommended march minimum becomes feasible.
-  function segments(L) {
-    const out = [];
-    let seg = [];
-    L.xs.forEach((x, k) => {
-      if (k && L.lbs[k] !== L.lbs[k - 1]) { out.push(seg); seg = []; }
-      seg.push(k);
-    });
-    out.push(seg);
-    return out;
+    return { ev, xmin, xmax, XM, inv0, lines, now: ev.r === null ? null : 100 * ev.r };
   }
 
   function interp(L, x) {
     const { xs, ys } = L;
-    if (x <= xs[0]) return ys[0];
+    if (!xs.length || x < xs[0] || x > xs[xs.length - 1]) return null;
     for (let k = 1; k < xs.length; k++) {
-      if (x <= xs[k]) {
-        if (L.lbs[k] !== L.lbs[k - 1]) return x - xs[k - 1] < xs[k] - x ? ys[k - 1] : ys[k];
-        return ys[k - 1] + (ys[k] - ys[k - 1]) * (x - xs[k - 1]) / (xs[k] - xs[k - 1]);
-      }
+      if (x <= xs[k]) return ys[k - 1] + (ys[k] - ys[k - 1]) * (x - xs[k - 1]) / (xs[k] - xs[k - 1]);
     }
     return ys[ys.length - 1];
   }
 
   function renderCurve() {
+    const t0 = performance.now();
     cvTimer = 0;
     cvLast = Date.now();
     const card = byId("curveCard");
@@ -1640,78 +1804,119 @@
     const plot = card.querySelector(".cplot");
     const W = Math.floor(plot.clientWidth);
     if (W < 160) return;
-    const H = W < 520 ? 220 : 270;
+    const narrow = W < 520;
+    const H = W < 420 ? 240 : narrow ? 264 : 312;
     const d = curveData();
     // Expand but do not shrink the y-axis during dragging to keep movements readable.
-    let lo = Math.min(100, d.now), hi = Math.max(100, d.now);
-    for (const set of [d.lines, d.ghosts]) for (const ty in set) for (const y of set[ty].ys) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
+    let lo = Math.min(100, d.now ?? 100), hi = Math.max(100, d.now ?? 100);
+    for (const ty in d.lines) for (const y of d.lines[ty].ys) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
     let y0 = Math.max(0, Math.floor((lo - 2) / 10) * 10), y1 = Math.ceil((hi + 2) / 10) * 10;
     if (cvY) { y0 = Math.min(y0, cvY[0]); y1 = Math.max(y1, cvY[1]); }
     cvY = [y0, y1];
-    const m = { l: 38, r: 12, t: 10, b: 24 };
+    // Each line ends in a direct label in the right gutter: short type name and its index at the slider maximum.
+    const ends = TYPES.filter((ty) => d.lines[ty].xs.length).map((ty) => {
+      const L = d.lines[ty], k = L.xs.length - 1;
+      return { ty, xv: L.xs[k], v: L.ys[k], name: t(ty + "_s"), val: damageValue(L.ys[k], true) };
+    });
+    const textW = (s) => [...s].reduce((a, c) => a + (c.charCodeAt(0) > 0x2e7f ? 11.5 : 6.9), 0);
+    const gutter = Math.ceil(Math.max(0, ...ends.map((e) => textW(e.name) + textW(e.val)))) + 22;
+    const m = { l: Math.min(W * 0.24, Math.max(36, textW(damageValue(y1, true)) + 12)), r: Math.min(gutter, Math.round(W * 0.3)), t: 12, b: 26 };
     const X = (v) => m.l + (W - m.l - m.r) * v / d.XM;
     const Y = (v) => m.t + (H - m.t - m.b) * (1 - (v - y0) / (y1 - y0));
-    const svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, width: W, height: H, class: "cvsvg", role: "img",
-      "aria-label": t("cv_aria", { v: d.now.toFixed(1) }) });
+    const svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, width: W, height: H, class: "cvsvg" + (cvFocus ? " focus f-" + cvFocus : ""), role: "img",
+      "aria-label": t("damage_est") + " · " + damageUnit() + " · " + (d.now === null ? t("cv_ineligible") : damageValue(d.now)) });
     const ys = stepFor(y1 - y0, 6, [5, 10, 20, 25, 50]);
     for (let v = Math.ceil(y0 / ys) * ys; v <= y1 + 1e-9; v += ys) {
-      svg.append(svgEl("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), class: "cv-grid" }));
-      svg.append(svgEl("text", { x: m.l - 6, y: Y(v) + 4, class: "cv-tick", "text-anchor": "end" }, String(v)));
+      if (v > y0) svg.append(svgEl("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), class: "cv-grid" }));
+      svg.append(svgEl("text", { x: m.l - 7, y: Y(v) + 4, class: "cv-tick", "text-anchor": "end" }, damageValue(v, true)));
     }
-    const xs = stepFor(d.XM, Math.max(2, Math.floor((W - m.l - m.r) / 64)), [10000, 20000, 25000, 50000, 100000, 200000, 500000]);
+    svg.append(svgEl("line", { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, class: "cv-axis" }));
+    const xs = stepFor(d.XM, Math.max(2, Math.floor((W - m.l - m.r) / 52)), [10000, 20000, 25000, 50000, 100000, 200000, 500000]);
     for (let v = 0; v <= d.XM + 1e-9; v += xs) {
-      svg.append(svgEl("text", { x: X(v), y: H - 6, class: "cv-tick", "text-anchor": v === 0 ? "start" : "middle" }, compact(v)));
+      svg.append(svgEl("text", { x: X(v), y: H - 7, class: "cv-tick", "text-anchor": v === 0 ? "start" : "middle" }, compact(v)));
     }
     if (y0 <= 100 && 100 <= y1) svg.append(svgEl("line", { x1: m.l, x2: W - m.r, y1: Y(100), y2: Y(100), class: "cv-ref" }));
-    let broken = false;
-    const draw = (L, cls) => {
-      const segs = segments(L);
-      if (segs.length > 1) broken = true;
-      for (const seg of segs) {
-        const dd = seg.map((k, j) => (j ? "L" : "M") + X(L.xs[k]).toFixed(1) + " " + Y(L.ys[k]).toFixed(1)).join(" ");
-        svg.append(svgEl("path", { d: dd, class: cls }));
+    const pt = (L, k) => X(L.xs[k]).toFixed(1) + " " + Y(L.ys[k]).toFixed(1);
+    if (cvFocus && d.lines[cvFocus].xs.length) {   // A light wash under the line whose slider is held.
+      const L = d.lines[cvFocus], last = L.xs.length - 1;
+      svg.append(svgEl("path", { d: "M" + X(L.xs[0]).toFixed(1) + " " + Y(y0) + L.xs.map((_, k) => " L" + pt(L, k)).join("") +
+        " L" + X(L.xs[last]).toFixed(1) + " " + Y(y0) + " Z", class: "cv-area " + cvFocus }));
+    }
+    for (const { ty } of ends) {
+      const L = d.lines[ty];
+      svg.append(svgEl("path", { d: L.xs.map((_, k) => (k ? "L" : "M") + pt(L, k)).join(" "), class: "cv-line " + ty }));
+      if (d.xmin[ty] > 0) svg.append(svgEl("circle", { cx: X(L.xs[0]), cy: Y(L.ys[0]), r: 2.5, class: "cv-start " + ty }));
+    }
+    // End labels are spread vertically so they never overlap; a dotted leader joins lines that stop short of the gutter.
+    const lx = W - m.r + 8;
+    ends.forEach((e) => { e.x = X(e.xv); e.y = Y(e.v); });
+    const order = ends.slice().sort((a, b) => a.y - b.y);
+    order.forEach((e, i) => { e.ly = Math.max(e.y, i ? order[i - 1].ly + 15 : m.t + 4); });
+    const over = order.length ? order[order.length - 1].ly - (H - m.b - 4) : 0;
+    if (over > 0) order.forEach((e) => { e.ly -= over; });
+    for (const e of ends) {
+      if (lx - 4 - e.x > 6 || Math.abs(e.ly - e.y) > 3) {
+        svg.append(svgEl("path", { d: "M" + (e.x + 3).toFixed(1) + " " + e.y.toFixed(1) + " L" + (lx - 5).toFixed(1) + " " + e.ly.toFixed(1), class: "cv-lead " + e.ty }));
       }
-    };
-    if (d.changed) TYPES.forEach((ty) => draw(d.ghosts[ty], "cv-ghost " + ty));
-    TYPES.forEach((ty) => draw(d.lines[ty], "cv-line " + ty));
-    if (d.changed) TYPES.forEach((ty) => svg.append(svgEl("circle", { cx: X(d.inv0[ty]), cy: Y(100), r: 4, class: "cv-gdot " + ty })));
-    TYPES.forEach((ty) => svg.append(svgEl("circle", { cx: X(cur.inv[ty]), cy: Y(d.now), r: 5, class: "cv-dot " + ty })));
+      svg.append(svgEl("circle", { cx: lx, cy: e.ly, r: 4, class: "cv-enddot " + e.ty }));
+      const label = svgEl("text", { x: lx + 8, y: e.ly + 4, class: "cv-end " + e.ty });
+      label.append(svgEl("tspan", {}, e.name), svgEl("tspan", { class: "cv-endv", dx: 4 }, e.val));
+      svg.append(label);
+    }
+    // Hollow dots mark the recommended plan's count, only for troop types whose count changed.
+    const moved = TYPES.filter((ty) => comparable(d.inv0) && cur.inv[ty] !== d.inv0[ty] && d.inv0[ty] >= d.xmin[ty]);
+    moved.forEach((ty) => svg.append(svgEl("circle", { cx: X(d.inv0[ty]), cy: Y(interp(d.lines[ty], d.inv0[ty])), r: 4, class: "cv-gdot " + ty })));
+    if (d.now !== null) TYPES.forEach((ty) => svg.append(svgEl("circle", { cx: X(cur.inv[ty]), cy: Y(d.now), r: 5, class: "cv-dot " + ty })));
     const xh = svgEl("line", { x1: 0, x2: 0, y1: m.t, y2: H - m.b, class: "cv-xhair", visibility: "hidden" });
     svg.append(xh);
+    const hd = {};
+    TYPES.forEach((ty) => { hd[ty] = svgEl("circle", { cx: 0, cy: 0, r: 4.5, class: "cv-hdot " + ty, visibility: "hidden" }); svg.append(hd[ty]); });
     const hit = svgEl("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, class: "cv-hit" });
     hit.addEventListener("pointermove", onCurveHover);
     hit.addEventListener("pointerdown", onCurveHover);
     // Keep mobile readouts after finger release; dismiss on an outside pointerdown.
     hit.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") hideCurveHover(); });
     svg.append(hit);
+    // Keep the plot container measurable so a slider change can restore an empty chart.
+    if (!ends.length) svg.style.display = "none";
     const old = plot.querySelector("svg");
     if (old) old.replaceWith(svg); else plot.prepend(svg);
-    cvState = { d, X, W, m, xh, svg };
+    cvState = { d, X, Y, W, m, xh, hd, svg };
 
     const lg = card.querySelector(".clegend");
+    lg.hidden = !ends.length;
+    card.querySelector(".caxes").hidden = !ends.length;
     lg.textContent = "";
     TYPES.forEach((ty) => lg.append(el("span", { class: "lgi" }, el("span", { class: "lk " + ty }), t(ty))));
-    lg.append(el("span", { class: "lgi" }, el("span", { class: "ldot" }), t("cv_now", { v: d.now.toFixed(1) })));
-    if (d.changed) lg.append(el("span", { class: "lgi" }, el("span", { class: "lk ghost" }), t("cv_ghost")));
-    lg.append(el("span", { class: "lgi" }, el("span", { class: "lk ref" }), t("cv_ref")));
+    if (d.now !== null) lg.append(el("span", { class: "lgi" }, el("span", { class: "ldot" }), t("cv_now", { v: damageValue(d.now, true) })));
+    if (moved.length) lg.append(el("span", { class: "lgi" }, el("span", { class: "ldot hollow" }), t("cv_ghost")));
+    lg.append(el("span", { class: "lgi" }, el("span", { class: "lk ref" }), t("reference_dmg", { n: damageValue(100, true) })));
     const br = card.querySelector(".cbreak");
-    br.hidden = !broken;
-    br.textContent = broken ? t("cv_break", { n: fmt(meta.join_min) }) : "";
+    const notes = [];
+    if (TYPES.some((ty) => d.xmin[ty] > 0)) notes.push(requirementText());
+    if (!comparable(d.inv0) && ends.length) notes.push(t("reference_dmg", { n: damageValue(100) }));
+    br.hidden = !notes.length;
+    br.textContent = notes.join(" ");
     renderMarginal(d);
     renderCurveTable();
-    if (cvHoverPx !== null) showCurveHover(cvHoverPx);
+    if (!ends.length) hideCurveHover();
+    else if (cvHoverPx !== null) showCurveHover(cvHoverPx);
+    cvCost = performance.now() - t0;
   }
 
   // Marginal damage from training 10,000 more troops of each type, with replanning.
   function renderMarginal(d) {
+    const note = byId("curveCard").querySelector(".cmarg");
+    note.hidden = d.now === null;
+    if (note.hidden) { note.textContent = ""; return; }
     const gain = {};
     for (const ty of TYPES) {
       const e = BM.estimate(d.ev.A, Object.assign({}, cur.inv, { [ty]: cur.inv[ty] + 10000 }), d.ev.sp.Sm, d.ev.sp.P, d.ev.plan);
       gain[ty] = 100 * e.r - d.now;
     }
     const best = TYPES.reduce((p, ty) => (gain[ty] > gain[p] ? ty : p), TYPES[0]);
-    byId("curveCard").querySelector(".cmarg").textContent = gain[best] < 0.05 ? t("cv_marg_flat")
-      : t("cv_marg", { list: TYPES.map((ty) => t(ty + "_s") + " " + signed(gain[ty])).join(" · ") }) + (gain[best] >= 0.1 ? " " + t("cv_marg_best", { type: t(best) }) : "");
+    note.textContent = gain[best] < 0.05 ? t("cv_marg_flat")
+      : t("damage_gain") + gap() + TYPES.map((ty) => t(ty + "_s") + " " + (gain[ty] > 0 ? "+" : "") + damageValue(gain[ty])).join(" · ") + (gain[best] >= 0.1 ? " " + t("cv_marg_best", { type: t(best) }) : "");
   }
 
   function onCurveHover(ev) {
@@ -1722,18 +1927,23 @@
   }
 
   function showCurveHover(px) {
-    const { d, X, W, m, xh } = cvState;
+    const { d, X, Y, W, m, xh, hd } = cvState;
     const frac = Math.min(1, Math.max(0, (px - m.l) / (W - m.l - m.r)));
     const v = Math.min(d.XM, Math.round(frac * d.XM / 1000) * 1000);
     xh.setAttribute("x1", X(v));
     xh.setAttribute("x2", X(v));
     xh.setAttribute("visibility", "visible");
+    for (const ty of TYPES) {   // Hover dots sit on each line at the inspected troop count.
+      const on = v >= d.xmin[ty] && v <= d.xmax[ty];
+      hd[ty].setAttribute("visibility", on ? "visible" : "hidden");
+      if (on) { hd[ty].setAttribute("cx", X(v)); hd[ty].setAttribute("cy", Y(interp(d.lines[ty], v))); }
+    }
     const tip = byId("curveCard").querySelector(".ctip");
     tip.textContent = "";
     tip.append(el("div", { class: "tiphead", text: t("cv_tip_x", { n: fmt(v) }) }));
     for (const ty of TYPES) {
       if (v > d.xmax[ty]) continue;
-      tip.append(el("div", { class: "tiprow" }, el("span", { class: "lk " + ty }), el("strong", { text: interp(d.lines[ty], v).toFixed(1) }),
+      tip.append(el("div", { class: "tiprow" }, el("span", { class: "lk " + ty }), el("strong", { text: v < d.xmin[ty] ? t("cv_ineligible") : damageValue(interp(d.lines[ty], v)) }),
         el("span", { class: "tiplabel", text: t(ty) })));
     }
     tip.hidden = false;
@@ -1753,7 +1963,10 @@
 
   function hideCurveHover() {
     cvHoverPx = null;
-    if (cvState) cvState.xh.setAttribute("visibility", "hidden");
+    if (cvState) {
+      cvState.xh.setAttribute("visibility", "hidden");
+      TYPES.forEach((ty) => cvState.hd[ty].setAttribute("visibility", "hidden"));
+    }
     const card = byId("curveCard");
     const tip = card && card.querySelector(".ctip");
     if (tip) tip.hidden = true;
@@ -1776,7 +1989,7 @@
     box.append(el("table", {},
       el("thead", {}, el("tr", {}, el("th", { class: "num", text: t("cv_tcol") }), TYPES.map((ty) => el("th", { class: "num", text: t(ty) })))),
       el("tbody", {}, xs.map((x, k) => el("tr", {}, el("td", { class: "num", text: fmt(x) }),
-        TYPES.map((ty) => el("td", { class: "num", text: x <= d.xmax[ty] ? vals[ty][k].toFixed(1) : "—" })))))));
+        TYPES.map((ty) => el("td", { class: "num", text: x <= d.xmax[ty] ? (vals[ty][k] === null ? t("cv_ineligible") : damageValue(vals[ty][k])) : "—" })))))));
   }
 
   // ---------- Feedback submissions
@@ -1826,6 +2039,98 @@
     }
   }
 
+  // ---------- Load last data: the server returns the latest input saved with this save code; nothing is kept on the device.
+  function showRecall(n) {
+    recallNotice = n;
+    const msg = $("#recallMsg");
+    const when = () => (n.ms ? new Date(n.ms).toLocaleString(numberLocale(), { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : n.at || "");
+    msg.textContent = n.key ? (n.label ? t(n.label) + colon() : "") + t(n.key, { ts: when() }) : L(n.message);
+    msg.className = "fbmsg " + (n.ok ? "ok" : "bad");
+  }
+
+  async function recall() {
+    const btn = $("#recallBtn");
+    if (btn.disabled || !meta) return;
+    const name = $("#name").value.trim(), gid = digits($("#gid").value), pin = $("#pin").value.normalize("NFKC").trim();
+    if (!(name || gid) || !/^[0-9A-Za-z]{4,12}$/.test(pin)) {
+      showRecall({ key: "recall_need", ok: false });
+      $(name || gid ? "#pin" : "#name").focus();
+      return;
+    }
+    if (gid && !/^\d{1,20}$/.test(gid)) { showRecall({ key: "e_gid", label: "gid", ok: false }); $("#gid").focus(); return; }
+    btn.disabled = true;
+    btn.textContent = t("recall_busy");
+    try {
+      const r = await fetch("/api/recall", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ player: { name, gid, pin }, lang }) });
+      let data = {};
+      try { data = await r.json(); } catch (e) { /* Non-JSON response. */ }
+      if (!r.ok || !data.input) { showRecall({ message: data.error || labelMessage("e_server"), ok: false }); return; }
+      fillFrom(data.input);
+      showRecall({ key: "recall_ok", ms: data.saved_ms, at: data.saved_at, ok: true });
+    } catch (e) {
+      showRecall({ message: labelMessage("e_network"), ok: false });
+    } finally {
+      btn.disabled = false;
+      btn.textContent = t("recall_btn");
+      if (!document.activeElement || document.activeElement === document.body) btn.focus();   // The disabled button lost focus.
+    }
+  }
+
+  // Map the saved (normalized) input back to the form's editable state. The name / ID the member typed are kept.
+  function fillFrom(inp) {
+    const str = (v) => (v === null || v === undefined ? "" : String(v));
+    const dec = (v) => (v === null || v === undefined || v === "" ? "" : Number(v).toLocaleString(numberLocale(), { maximumFractionDigits: 4, useGrouping: false }));
+    if (!$("#name").value.trim() && inp.name) {
+      $("#name").value = inp.name;
+      if (!fbNameTouched) $("#fbName").value = inp.name;
+    }
+    if (!digits($("#gid").value) && inp.gid) $("#gid").value = inp.gid;
+    for (const ty of TYPES) $("#inv_" + ty).value = fmt((inp.inventory || {})[ty] || 0);
+    if (inp.base) $("#base").value = fmt(inp.base);
+    if (inp.marches) $("#marches").value = String(Math.min(Number(inp.marches), meta.max_marches));
+    $("#self_rally").checked = inp.self_rally !== false;
+    $("#top_access").checked = inp.top_access !== false;
+    owned = {};
+    for (const h of meta.heroes) {
+      const o = (inp.owned || {})[h.id];
+      if (!o) continue;   // Heroes not saved last time start unselected.
+      owned[h.id] = { s1: o.s1 ? String(o.s1) : "" };   // An older custom capacity is not reused: every hero counts as level 80.
+    }
+    for (const ty of TYPES) {
+      const v = (inp.x0 || {})[ty], h = meta.heroes.find((x) => x.id === v);
+      x0[ty] = v === "none" || (h && h.type === ty && owned[v]) ? v : "auto";
+    }
+    const st = inp.stats || {}, s = emptyStats();
+    const piece = (p) => (p ? { rarity: p.rarity, plus: enh(p) ? str(p.plus) : "", mastery: p.rarity === "legend" ? str(p.mastery) : "" }
+      : { rarity: "", plus: "", mastery: "" });
+    for (const ty of TYPES) {
+      const gear = (st.gear || {})[ty], hp = (st.gear_hp || {})[ty], gems = (st.gems || {})[ty];
+      if (Array.isArray(gear)) s.gear[ty] = [0, 1].map((k) => piece(gear[k]));
+      if (Array.isArray(hp)) s.gear_hp[ty] = [0, 1].map((k) => piece(hp[k]));
+      if (Array.isArray(gems) && gems.length === s.gems[ty].length) s.gems[ty] = gems.map(str);
+      s.excl[ty] = str((st.excl || {})[ty]);
+      s.lord[ty] = dec((st.lord || {})[ty]);
+      numberLocales["lord_" + ty] = lang;
+      const head = s.gear[ty][0];   // Pieces equal to the helmet keep following it.
+      gearLinked[ty] = { boots: same(s.gear[ty][1], head), armor: same(s.gear_hp[ty][0], head), gloves: same(s.gear_hp[ty][1], head) };
+    }
+    s.set = dec(st.set);
+    s.master = dec(st.master);
+    numberLocales.set = numberLocales.master = lang;
+    s.hunt = str(st.hunt);
+    s.gaze = str(st.gaze);
+    statsIn = s;
+    clearErrs();
+    x0Msg = null;
+    renderHeroes();
+    renderAdvanced();
+    updateBulkState();
+    renderErrSum();
+    $("#troopsRecalled").hidden = false;
+    markDirty();
+  }
+
   // ---------- Startup
   function prettify(input) {
     input.addEventListener("blur", () => { const d = digits(input.value); if (/^\d+$/.test(d)) input.value = fmt(d); });
@@ -1839,13 +2144,14 @@
       const r = await fetch("/api/meta");
       meta = await r.json();
     } catch (e) { serverError(labelMessage("e_network")); return; }
-    meta.heroes.forEach((h) => { owned[h.id] = { s1: "", cap: "" }; });  // Start with all heroes selected.
+    meta.heroes.forEach((h) => { owned[h.id] = { s1: "" }; });  // Start with all heroes selected.
     applyLang();
     ["#inv_inf", "#inv_cav", "#inv_arc", "#base"].forEach((s) => prettify($(s)));
     $("#allHeroes").addEventListener("click", () => setAll(true));
     $("#noHeroes").addEventListener("click", () => setAll(false));
     $("#bulkS1").addEventListener("change", updateBulkState);
     $("#bulkApply").addEventListener("click", fillMissingSkills);
+    $("#recallBtn").addEventListener("click", recall);
     $("#pinToggle").addEventListener("click", () => { $("#pin").type = $("#pin").type === "password" ? "text" : "password"; updatePinToggle(); });
     $("#self_rally").addEventListener("change", () => { renderAdvanced(); relabelErrors(); });
     $("#form").addEventListener("submit", submit);
@@ -1855,6 +2161,7 @@
       if (id === "bulkS1") return;
       if (id) fixError(id);
       if (/^inv_/.test(id) && errList.some((x) => x.id === "inv_inf" && x.msg === t("e_troops"))) fixError("inv_inf");
+      if (/^inv_/.test(id)) $("#troopsRecalled").hidden = true;   // The member is updating last time's troop counts.
       markDirty();
     });
     $("#form").addEventListener("change", (e) => { if (e.target.id !== "bulkS1") markDirty(); });

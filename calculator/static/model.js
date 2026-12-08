@@ -75,8 +75,19 @@
     return sim.scen.map(([, W, j]) => W.reduce((acc, w, i) => acc + w * per[j][i], 0));
   }
 
-  // Relative damage uses the objective's probability-weighted geometric mean, then the Hunting Instinct change.
+  // V8 objective "expected": scenario damage is scaled per damage model (sim.cal) and averaged by probability.
+  // The V7.3 objective "robust" averages log(damage) instead. engine.objective selects; keep both in step with it.
+  const isExpected = (sim) => sim.objective === "expected";
+  const scaleOf = (sim, j) => (sim.cal ? sim.cal[j] : 1);
+
+  // Relative damage: the objective's probability-weighted mean (expected damage, or the robust geometric mean),
+  // then the Hunting Instinct change.
   function ratio(sim, d1, d0, p1, p0) {
+    if (isExpected(sim)) {
+      let a = 0, b = 0;
+      sim.scen.forEach(([p, , j], k) => { a += p * scaleOf(sim, j) * d1[k]; b += p * scaleOf(sim, j) * d0[k]; });
+      return (b > 0 ? a / b : 0) * (p1 / p0);
+    }
     let s = 0;
     sim.scen.forEach(([p], k) => {
       s += p * (Math.log(Math.max(d1[k], 1e-300)) - Math.log(Math.max(d0[k], 1e-300)));
@@ -92,6 +103,14 @@
         ka * s[2] * Math.pow(Math.max(r[2], 0), a);
     }));
     const out = plan.map(() => 0);
+    if (isExpected(sim)) {             // Share of expected damage.
+      let tot = 0;
+      for (const [p, W, j] of sim.scen) {
+        const c = p * scaleOf(sim, j);
+        W.forEach((w, i) => { const v = c * w * per[j][i]; out[i] += v; tot += v; });
+      }
+      return tot > 0 ? out.map((v) => v / tot) : out;
+    }
     for (const [p, W, j] of sim.scen) {
       const d = W.reduce((acc, w, i) => acc + w * per[j][i], 0);
       if (d > 0) out.forEach((_, i) => { out[i] += p * W[i] * per[j][i] / d; });
@@ -113,17 +132,18 @@
   }
 
   function objective(sim, Sm) {
-    const mods = sim.models.map(([a, ki, kc, ka]) => ({ a, k: Sm.map((s) => [ki * s[0], kc * s[1], ka * s[2]]), sc: [] }));
+    const mods = sim.models.map(([a, ki, kc, ka], j) => ({ a, k: Sm.map((s) => [ki * s[0], kc * s[1], ka * s[2]]), sc: [], c: scaleOf(sim, j) }));
     for (const [p, W, j] of sim.scen) mods[j].sc.push({ p, W });
-    return { M: sim.limit.length, L: sim.limit, mods };
+    return { M: sim.limit.length, L: sim.limit, mods, ev: isExpected(sim) };
   }
 
-  // Objective f = sum(probability*log(damage)); scenario damage D and gradient G[i][t] = df/dtroops.
+  // Objective f = sum(probability*scale*damage) (expected) or sum(probability*log(damage)) (robust);
+  // scenario damage D and gradient G[i][t] = df/dtroops.
   function evalPlan(ob, n) {
     const M = ob.M;
     let f = 0;
     const D = [], G = n.map(() => [0, 0, 0]);
-    for (const { a, k, sc } of ob.mods) {
+    for (const { a, k, sc, c } of ob.mods) {
       const per = new Array(M), q = new Array(M).fill(0);
       for (let i = 0; i < M; i++) {
         const r = n[i], ki = k[i];
@@ -135,6 +155,11 @@
         let d = 0;
         for (let i = 0; i < M; i++) d += W[i] * per[i];
         Dm[s] = d;
+        if (ob.ev) {
+          f += p * c * d;
+          for (let i = 0; i < M; i++) q[i] += p * c * W[i];
+          continue;
+        }
         if (!(d > 0)) { f = -Infinity; continue; }
         f += p * Math.log(d);
         for (let i = 0; i < M; i++) q[i] += p * W[i] / d;
@@ -152,7 +177,7 @@
     const at = (x) => {
       let f = 0, f1 = 0, f2 = 0;
       for (let m = 0; m < ob.mods.length; m++) {
-        const { a, k, sc } = ob.mods[m];
+        const { a, k, sc, c } = ob.mods[m];
         let i1 = -1, i2 = -1, v1 = 0, v2 = 0, g1 = 0, g2 = 0, h1 = 0, h2 = 0;
         for (const [i, t, sg] of ents) {
           const x0 = Math.max(n[i][t], 0), xv = Math.max(x0 + sg * x, 0), xc = Math.max(xv, 1), kk = k[i][t];
@@ -164,6 +189,13 @@
         for (let s = 0; s < sc.length; s++) {
           const W = sc[s].W, p = sc[s].p, w1 = i1 >= 0 ? W[i1] : 0, w2 = i2 >= 0 ? W[i2] : 0;
           const d = Dm[s] + w1 * v1 + w2 * v2;
+          if (ob.ev) {
+            const pc = p * c;
+            f += pc * d;
+            f1 += pc * (w1 * g1 + w2 * g2);
+            f2 += pc * (w1 * h1 + w2 * h2);
+            continue;
+          }
           if (!(d > 0)) return [-Infinity, -1, 0];
           const r1 = (w1 * g1 + w2 * g2) / d;
           f += p * Math.log(d);
@@ -258,10 +290,190 @@
     return { n, idle };
   }
 
+  // ---------- V8 exact planner: a port of allocator.expected_terms / solve_expected (keep operation order identical).
+  // Expected damage is separable per march and type, so the optimum on the grain grid is a convex-cost circulation
+  // (source -> type -> march -> sink -> source) solved by Delta-scaling with positive-cycle cancellation.
+  function expectedTerms(sim, Sm) {
+    const M = sim.limit.length;
+    const acc = sim.limit.map(() => [new Map(), new Map(), new Map()]);
+    for (const [p, W, j] of sim.scen) {
+      const md = sim.models[j], a = md[0], c = scaleOf(sim, j);
+      for (let i = 0; i < M; i++) {
+        for (let t = 0; t < 3; t++) {
+          const v = p * c * W[i] * md[1 + t] * Sm[i][t];
+          if (v > 0) acc[i][t].set(a, (acc[i][t].get(a) || 0) + v);
+        }
+      }
+    }
+    return acc.map((row) => row.map((m) => [...m.entries()].sort((x, y) => x[0] - y[0])));
+  }
+
+  function solveExpected(inv, caps, lo, hi, terms, grain, lbs, sink) {
+    const M = caps.length, g = Math.max(Math.trunc(grain) || 1, 1);
+    const sum = (r) => r[0] + r[1] + r[2];
+    const base = lo.map((r) => r.map((v) => Math.ceil(v - 1e-9)));
+    const top = hi.map((r) => r.map((v) => Math.floor(v + 1e-9)));
+    const U = [0, 1, 2].map((t) => Math.floor(Math.max(0, Math.trunc(inv[TYPES[t]]) - base.reduce((a, r) => a + r[t], 0)) / g));
+    const C = caps.map((c, i) => Math.floor(Math.max(0, Math.trunc(c) - sum(base[i])) / g));
+    const K = base.map((r, i) => r.map((b, t) => Math.floor(Math.max(0, top[i][t] - b) / g)));
+    const LB = caps.map((_, i) => {
+      if (!lbs) return 0;
+      const need = Math.ceil(lbs[i] - 1e-9) - sum(base[i]);
+      return Math.min(C[i], Math.max(0, Math.ceil(need / g)));
+    });
+    const cache = new Map();
+    const F = (i, t, k) => {
+      const key = (i * 3 + t) * 1e9 + k;
+      let v = cache.get(key);
+      if (v === undefined) {
+        const x = base[i][t] + k * g;
+        v = 0;
+        if (x > 0) for (const [a, c] of terms[i][t]) v += c * Math.pow(x, a);
+        cache.set(key, v);
+      }
+      return v;
+    };
+    let gmax = 0;
+    for (let i = 0; i < M; i++) for (let t = 0; t < 3; t++) if (K[i][t] > 0) gmax = Math.max(gmax, F(i, t, 1) - F(i, t, 0));
+    const S_ = 0, T_ = 4 + M, V = 5 + M;
+    const big = LB.some((x) => x > 0) ? 10 * V * gmax + 1 : 0;
+    const fs = [0, 0, 0], cell = caps.map(() => [0, 0, 0]), fl = caps.map(() => 0), fr = caps.map(() => 0);
+    let ft = 0;
+    const total = U[0] + U[1] + U[2];
+    const edges = (d) => {
+      const E = [];  // [from, to, cost = -gain, kind, i, t, direction]
+      for (let t = 0; t < 3; t++) {
+        if (U[t] - fs[t] >= d) E.push([S_, 1 + t, 0, 0, 0, t, 1]);
+        if (fs[t] >= d) E.push([1 + t, S_, 0, 0, 0, t, -1]);
+      }
+      for (let i = 0; i < M; i++) {
+        for (let t = 0; t < 3; t++) {
+          const k = cell[i][t];
+          if (k + d <= K[i][t]) E.push([1 + t, 4 + i, F(i, t, k) - F(i, t, k + d), 1, i, t, 1]);
+          if (k >= d) E.push([4 + i, 1 + t, F(i, t, k) - F(i, t, k - d), 1, i, t, -1]);
+        }
+        if (LB[i] - fl[i] >= d) E.push([4 + i, T_, -big * d, 2, i, 0, 1]);
+        if (fl[i] >= d) E.push([T_, 4 + i, big * d, 2, i, 0, -1]);
+        if (C[i] - LB[i] - fr[i] >= d) E.push([4 + i, T_, 0, 3, i, 0, 1]);
+        if (fr[i] >= d) E.push([T_, 4 + i, 0, 3, i, 0, -1]);
+      }
+      if (total - ft >= d) E.push([T_, S_, 0, 4, 0, 0, 1]);
+      if (ft >= d) E.push([S_, T_, 0, 4, 0, 0, -1]);
+      return E;
+    };
+    const positiveCycle = (E, eps) => {
+      const dist = new Array(V).fill(0), pred = new Array(V).fill(-1);
+      let x = -1;
+      for (let pass = 0; pass < V; pass++) {
+        x = -1;
+        for (let ei = 0; ei < E.length; ei++) {
+          const e = E[ei], nd = dist[e[0]] + e[2];
+          if (nd < dist[e[1]] - eps) { dist[e[1]] = nd; pred[e[1]] = ei; x = e[1]; }
+        }
+        if (x < 0) return null;
+      }
+      for (let k = 0; k < V; k++) x = E[pred[x]][0];
+      const cyc = [];
+      let v = x, closed = false;
+      for (let k = 0; k <= V; k++) {
+        const ei = pred[v];
+        cyc.push(ei);
+        v = E[ei][0];
+        if (v === x) { closed = true; break; }
+      }
+      if (!closed) return null;
+      let cost = 0;
+      for (const ei of cyc) cost += E[ei][2];
+      return cost < -eps ? cyc.map((ei) => E[ei]) : null;
+    };
+    let d = 1;
+    const span = Math.max(...U, ...C, 1);
+    while (d * 2 <= span) d *= 2;
+    for (let steps = 0; ;) {
+      const eps = 1e-10 * (gmax + big) * d;
+      for (;;) {
+        const cyc = positiveCycle(edges(d), eps);
+        if (!cyc) break;
+        for (const [, , , kind, i, t, sg] of cyc) {
+          if (kind === 0) fs[t] += sg * d;
+          else if (kind === 1) cell[i][t] += sg * d;
+          else if (kind === 2) fl[i] += sg * d;
+          else if (kind === 3) fr[i] += sg * d;
+          else ft += sg * d;
+        }
+        if (++steps > 200000) throw new Error("solveExpected did not converge");
+      }
+      if (d === 1) break;
+      d = Math.floor(d / 2);
+    }
+    const plan = base.map((r, i) => r.map((b, t) => b + g * cell[i][t]));
+    const marginal = (i, t) => {
+      const x = Math.max(plan[i][t], 1);
+      let v = 0;
+      for (const [a, c] of terms[i][t]) v += c * a * Math.pow(x, a - 1);
+      return v;
+    };
+    const put = (i, t, n) => {
+      const add = Math.min(n, Math.max(0, Math.min(Math.trunc(caps[i]) - sum(plan[i]), top[i][t] - plan[i][t])));
+      plan[i][t] += add;
+      return n - add;
+    };
+    const left = [0, 1, 2].map((t) => Math.trunc(inv[TYPES[t]]) - plan.reduce((a, r) => a + r[t], 0));
+    const hasSink = sink !== null && sink !== undefined && sink >= 0 && sink < M;
+    if (hasSink) {
+      for (let t = 0; t < 3; t++) left[t] = put(sink, t, Math.max(left[t], 0));
+      // A full own rally swaps leftover troops in for a type it values less (only on a marginal gain), like the server.
+      for (let t = 0; t < 3; t++) {
+        const order = [0, 1, 2].filter((u) => u !== t).sort((a, b) => marginal(sink, a) - marginal(sink, b));
+        for (const u of order) {
+          if (left[t] <= 0 || marginal(sink, t) <= marginal(sink, u)) break;
+          const n = Math.min(left[t], plan[sink][u] - base[sink][u], top[sink][t] - plan[sink][t]);
+          if (n > 0) {
+            plan[sink][u] -= n;
+            plan[sink][t] += n;
+            left[t] -= n;
+            left[u] += n;
+          }
+        }
+      }
+    }
+    const others = [];
+    for (let i = 0; i < M; i++) if (!hasSink || i !== sink) others.push(i);
+    if (left.some((v) => v > 0)) {
+      const rest = left[0] + left[1] + left[2];
+      let best = -1, bestV = -Infinity;
+      for (const i of others) {
+        if (sum(plan[i]) + rest > caps[i] || [0, 1, 2].some((t) => plan[i][t] + left[t] > top[i][t])) continue;
+        const v = left[0] * marginal(i, 0) + left[1] * marginal(i, 1) + left[2] * marginal(i, 2);
+        if (v > bestV) { bestV = v; best = i; }
+      }
+      if (best >= 0) for (let t = 0; t < 3; t++) left[t] = put(best, t, left[t]);
+      for (let t = 0; t < 3; t++) {
+        const order = others.slice().sort((a, b) => marginal(b, t) - marginal(a, t));
+        for (const i of order) {
+          if (left[t] <= 0) break;
+          left[t] = put(i, t, left[t]);
+        }
+      }
+    }
+    return plan;
+  }
+
+  // Expected objective: the same exact planner as the server (allocation on the grain grid, remainders to the own rally).
+  function optimizeExact(sim, inv, Sm) {
+    const L = sim.limit, M = L.length;
+    const { lo, lbs } = limits(sim, inv);
+    const R = sim.rules || {};
+    const sink = sim.self >= 0 ? sim.self : M - 1;
+    const plan = solveExpected(inv, L, lo, L.map((c) => [c, c, c]), expectedTerms(sim, Sm), R.grain || 100, lbs, sink);
+    return { plan, f: evalPlan(objective(sim, Sm), plan).f };
+  }
+
   // Repeatedly choose the best same-type transfer or two-type swap; idle troops have zero damage and no capacity limit.
   // Line search selects the step; full marches can replace weaker troops. Return { plan, f }.
   const SCALE = 10000;      // Rank candidate moves by first-order gain over at most 10,000 troops.
   function optimize(sim, inv, Sm, start, maxMoves) {
+    if (isExpected(sim)) return optimizeExact(sim, inv, Sm);
     const ob = objective(sim, Sm);
     const { M, L } = ob;
     const { lo, lbs } = limits(sim, inv);
@@ -331,8 +543,32 @@
     const c = A.ctx;
     if (sameInv(inv, c.inv) && sameS(Sm, c.S0)) return { r: A.val * P / c.P0, plan: c.plan, exact: true };
     const sol = optimize(c.sim, inv, Sm, warm || A.sol);
-    const r = sol.f > -Infinity ? A.val * Math.exp(sol.f - A.f0) * P / c.P0 : 0;
+    const gain = isExpected(c.sim) ? (A.f0 > 0 ? sol.f / A.f0 : 0) : Math.exp(sol.f - A.f0);
+    const r = sol.f > -Infinity ? A.val * gain * P / c.P0 : 0;
     return { r, plan: sol.plan, exact: false };
+  }
+
+  // A training comparison uses the full configured minimums even when the dispatch planner
+  // can offer a fallback allocation. Every feasible point then uses the same solver bounds.
+  function curveRequirements(sim) {
+    const rules = sim.rules || {};
+    const infantry = rules.min_inf || 0;
+    const floors = sim.limit.map((_, i) => {
+      const joining = i === sim.self ? 0 : (rules.join_min ?? rules.want?.[i] ?? 0);
+      return Math.max(infantry, joining);
+    });
+    return {
+      inf: infantry * floors.length,
+      total: Math.max(1, floors.reduce((sum, floor) => sum + floor, 0)),
+      capacityOK: floors.every((floor, i) => floor <= sim.limit[i]),
+    };
+  }
+
+  // First eligible integer on one axis, holding the other two troop counts fixed.
+  function curveMinimum(req, inv, type) {
+    if (!req.capacityOK || (type !== "inf" && inv.inf < req.inf)) return Infinity;
+    const others = TYPES.reduce((sum, ty) => sum + (ty === type ? 0 : inv[ty]), 0);
+    return Math.max(type === "inf" ? req.inf : 0, req.total - others);
   }
 
   // Vary one troop type at increasing xs; replan each point, with the recommendation indexed to 100.
@@ -340,10 +576,12 @@
   function curve(A, inv, Sm, P, type, xs, warm) {
     const out = new Array(xs.length);
     if (!xs.length) return out;
+    const minimum = curveMinimum(curveRequirements(A.ctx.sim), inv, type);
     let k0 = 0;
     for (let k = 1; k < xs.length; k++) if (Math.abs(xs[k] - inv[type]) < Math.abs(xs[k0] - inv[type])) k0 = k;
     const run = (k, w) => {
-      const e = estimate(A, Object.assign({}, inv, { [type]: Math.max(0, xs[k]) }), Sm, P, w);
+      if (xs[k] < minimum) { out[k] = null; return w; }
+      const e = estimate(A, Object.assign({}, inv, { [type]: xs[k] }), Sm, P, w);
       out[k] = 100 * e.r;
       return e.plan;
     };
@@ -353,5 +591,5 @@
     return out;
   }
 
-  return { TYPES, gearPiece, contrib, x0Factor, stats, sMatrix, dvals, ratio, shares, limits, optimize, anchor, estimate, curve };
+  return { TYPES, gearPiece, contrib, x0Factor, stats, sMatrix, dvals, ratio, shares, limits, expectedTerms, solveExpected, optimize, anchor, estimate, curveRequirements, curveMinimum, curve };
 });

@@ -1,7 +1,9 @@
-"""Robust troop-allocation primitives shared by the planner and regression tests.
+"""Troop-allocation primitives shared by the planner and regression tests.
 
 Derived from the V7.3 model. The production engine supplies inventory, march
 constraints, and rally groups; this module holds the damage scenarios and solvers.
+V8 (default) maximizes expected damage exactly on a 100-troop grid (solve_expected);
+the V7.3 robust objective (solve_robust) remains available and covered by tests.
 Damage values are model estimates rather than an official game formula.
 """
 import math
@@ -309,3 +311,198 @@ def _round_plan(plan, cfg, caps, lo, hi, grain=1):
                     out[i][t] += add
                     spare -= add
     return out
+
+
+# ------------------------------------------------------------------ V8: maximum expected damage
+# Each damage model is scaled to predict the same damage (1.0) for the frozen V7.3 reference plan at the V7.3
+# baseline rally weights, so expected damage compares the models in common units (calibrated where the battle
+# reports were taken). Expected damage is linear in the rally weights and separable per march and troop type.
+CALIBRATION_WEIGHTS = (1.4, 4.6, 1.6, 1.15, 1.15, 1.0, 1.0)
+CALIBRATION_PLAN = ((18778, 44600, 30410), (5000, 10300, 84700), (11600, 46600, 41800), (39500, 33200, 17300),
+                    (39300, 33411, 17300), (50200, 24100, 11700), (50300, 24000, 11700))
+
+
+def model_scale(alpha, k):
+    """1 / damage of the V7.3 reference plan under one damage model; k = (kInf, kCav, kArc)."""
+    d = sum(w * sum(kk * (x ** alpha) for kk, x in zip(k, row)) for w, row in zip(CALIBRATION_WEIGHTS, CALIBRATION_PLAN))
+    return 1.0 / d
+
+
+def expected_terms(models, scen, S):
+    """Separable expected damage E(plan) = sum over marches i, types t, and terms (alpha, c) of c * plan[i][t] ** alpha.
+
+    models: (alpha, kInf, kCav, kArc) keys; scen: (probability, rally weights, model index); S: per-march type factors."""
+    M = len(S)
+    scale = [model_scale(key[0], key[1:]) for key in models]
+    acc = [{t: {} for t in TYPES} for _ in range(M)]
+    for p, W, j in scen:
+        a = models[j][0]
+        for i in range(M):
+            for jt, t in enumerate(TYPES):
+                v = p * scale[j] * W[i] * models[j][1 + jt] * S[i][t]
+                if v > 0:
+                    acc[i][t][a] = acc[i][t].get(a, 0.0) + v
+    return [{t: sorted(acc[i][t].items()) for t in TYPES} for i in range(M)]
+
+
+def expected_value(plan, terms):
+    return sum(c * (max(plan[i][t], 0.0) ** a) for i in range(len(plan)) for t in TYPES for a, c in terms[i][t])
+
+
+def solve_expected(inv, caps, lo, hi, terms, grain=100, lbs=None, sink=None, max_steps=200000):
+    """Exact maximum of the separable concave expected damage over plan[i][t] = lo[i][t] + grain * k.
+
+    Constraints: per-type inventory, per-march capacity, cell bounds lo/hi, and optional march minimums lbs, which
+    are rewarded first like lp_max. The problem is a convex-cost circulation (source -> type -> march -> sink -> source);
+    Delta-scaling cancels positive-gain cycles, and a flow without one at unit steps is optimal on the grid.
+    Troops left below one grain go to the sink march first (the own rally), so joining marches stay in whole grains."""
+    M = len(caps)
+    g = max(int(grain), 1)
+    base = [{t: int(math.ceil(lo[i][t] - 1e-9)) for t in TYPES} for i in range(M)]
+    top = [{t: int(math.floor(hi[i][t] + 1e-9)) for t in TYPES} for i in range(M)]
+    U = [max(0, int(inv[t]) - sum(base[i][t] for i in range(M))) // g for t in TYPES]
+    C = [max(0, int(caps[i]) - sum(base[i].values())) // g for i in range(M)]
+    K = [[max(0, top[i][t] - base[i][t]) // g for t in TYPES] for i in range(M)]
+    LB = [0] * M
+    if lbs:
+        for i in range(M):
+            need = int(math.ceil(lbs[i] - 1e-9)) - sum(base[i].values())
+            LB[i] = min(C[i], max(0, -(-need // g)))
+    cache = {}
+
+    def F(i, j, k):
+        key = (i, j, k)
+        v = cache.get(key)
+        if v is None:
+            x = base[i][TYPES[j]] + k * g
+            v = cache[key] = sum(c * (x ** a) for a, c in terms[i][TYPES[j]]) if x > 0 else 0.0
+        return v
+
+    gmax = max([F(i, j, 1) - F(i, j, 0) for i in range(M) for j in range(3) if K[i][j] > 0] + [0.0])
+    S_, T_ = 0, 4 + M
+    V = 5 + M
+    big = 10.0 * V * gmax + 1.0 if any(LB) else 0.0
+    fs, cell, fl, fr, ft = [0] * 3, [[0] * 3 for _ in range(M)], [0] * M, [0] * M, [0]
+    total = sum(U)
+
+    def edges(d):
+        E = []  # (from, to, cost = -gain, kind, index, direction)
+        for j in range(3):
+            if U[j] - fs[j] >= d:
+                E.append((S_, 1 + j, 0.0, 0, j, 1))
+            if fs[j] >= d:
+                E.append((1 + j, S_, 0.0, 0, j, -1))
+        for i in range(M):
+            for j in range(3):
+                k = cell[i][j]
+                if k + d <= K[i][j]:
+                    E.append((1 + j, 4 + i, F(i, j, k) - F(i, j, k + d), 1, (i, j), 1))
+                if k >= d:
+                    E.append((4 + i, 1 + j, F(i, j, k) - F(i, j, k - d), 1, (i, j), -1))
+            if LB[i] - fl[i] >= d:
+                E.append((4 + i, T_, -big * d, 2, i, 1))
+            if fl[i] >= d:
+                E.append((T_, 4 + i, big * d, 2, i, -1))
+            if C[i] - LB[i] - fr[i] >= d:
+                E.append((4 + i, T_, 0.0, 3, i, 1))
+            if fr[i] >= d:
+                E.append((T_, 4 + i, 0.0, 3, i, -1))
+        if total - ft[0] >= d:
+            E.append((T_, S_, 0.0, 4, 0, 1))
+        if ft[0] >= d:
+            E.append((S_, T_, 0.0, 4, 0, -1))
+        return E
+
+    def positive_cycle(E, eps):
+        dist, pred, x = [0.0] * V, [-1] * V, -1
+        for _ in range(V):
+            x = -1
+            for ei, e in enumerate(E):
+                nd = dist[e[0]] + e[2]
+                if nd < dist[e[1]] - eps:
+                    dist[e[1]], pred[e[1]], x = nd, ei, e[1]
+            if x < 0:
+                return None
+        for _ in range(V):  # Step back into the cycle.
+            x = E[pred[x]][0]
+        cyc, v = [], x
+        for _ in range(V + 1):
+            ei = pred[v]
+            cyc.append(ei)
+            v = E[ei][0]
+            if v == x:
+                break
+        else:
+            return None  # Defensive: a malformed predecessor chain is treated as no cycle.
+        return [E[ei] for ei in cyc] if sum(E[ei][2] for ei in cyc) < -eps else None
+
+    d = 1
+    while d * 2 <= max(U + C + [1]):
+        d *= 2
+    steps = 0
+    while True:
+        eps = 1e-10 * (gmax + big) * d
+        while True:
+            cyc = positive_cycle(edges(d), eps)
+            if cyc is None:
+                break
+            for _, _, _, kind, idx, sg in cyc:
+                if kind == 0:
+                    fs[idx] += sg * d
+                elif kind == 1:
+                    cell[idx[0]][idx[1]] += sg * d
+                elif kind == 2:
+                    fl[idx] += sg * d
+                elif kind == 3:
+                    fr[idx] += sg * d
+                else:
+                    ft[0] += sg * d
+            steps += 1
+            if steps > max_steps:
+                raise RuntimeError("solve_expected did not converge")
+        if d == 1:
+            break
+        d //= 2
+
+    plan = [{t: base[i][t] + g * cell[i][j] for j, t in enumerate(TYPES)} for i in range(M)]
+
+    def marginal(i, t):
+        x = max(plan[i][t], 1)
+        return sum(c * a * x ** (a - 1) for a, c in terms[i][t])
+
+    def put(i, t, n):
+        add = min(n, max(0, min(int(caps[i]) - sum(plan[i].values()), top[i][t] - plan[i][t])))
+        plan[i][t] += add
+        return n - add
+
+    # Remainders below one grain go to the own rally first. If it is full, one march with room for all of them
+    # (best marginal value) takes the rest, so at most one joining march shows uneven numbers.
+    left = {t: int(inv[t]) - sum(plan[i][t] for i in range(M)) for t in TYPES}
+    if sink is not None and 0 <= sink < M:
+        for t in TYPES:
+            left[t] = put(sink, t, max(left[t], 0))
+        # A full own rally swaps leftover troops in for a type it values less (only on a marginal gain), so joining
+        # marches keep whole grains while every march is at capacity (e.g. the 79,000 joining cap).
+        for t in TYPES:
+            for u in sorted((u for u in TYPES if u != t), key=lambda u: marginal(sink, u)):
+                if left[t] <= 0 or marginal(sink, t) <= marginal(sink, u):
+                    break
+                n = min(left[t], plan[sink][u] - base[sink][u], top[sink][t] - plan[sink][t])
+                if n > 0:
+                    plan[sink][u] -= n
+                    plan[sink][t] += n
+                    left[t] -= n
+                    left[u] += n
+    if any(v > 0 for v in left.values()):
+        fits = [i for i in range(M) if i != sink and sum(plan[i].values()) + sum(left.values()) <= caps[i]
+                and all(plan[i][t] + left[t] <= top[i][t] for t in TYPES)]
+        if fits:
+            i = max(fits, key=lambda i: sum(left[t] * marginal(i, t) for t in TYPES))
+            for t in TYPES:
+                left[t] = put(i, t, left[t])
+        for t in TYPES:
+            for i in sorted((i for i in range(M) if i != sink), key=lambda i: -marginal(i, t)):
+                if left[t] <= 0:
+                    break
+                left[t] = put(i, t, left[t])
+    return plan

@@ -76,6 +76,9 @@ class TestSecurity(unittest.TestCase):
         self.assertEqual(self.call("GET", "/", headers=self.gateway_headers())[0], 200)
         body = json.dumps({"text": "Security acceptance test", "lang": "en"})
         self.assertEqual(self.call("POST", "/api/feedback", body, self.gateway_headers())[0], 200)
+        # Loading last data is public but needs a save code; a bare request is rejected by the endpoint itself.
+        self.assertEqual(self.call("POST", "/api/recall", b'{}', self.gateway_headers())[0], 400)
+        self.assertEqual(self.call("GET", "/api/recall", headers=self.gateway_headers())[0], 404)
 
     def test_forwarded_identity_requires_private_gateway_key(self):
         headers = Message()

@@ -23,7 +23,7 @@ def public_paths(static):
     return files
 
 
-PUBLIC_POST_PATHS = {"/api/plan", "/api/whatif", "/api/feedback"}
+PUBLIC_POST_PATHS = {"/api/plan", "/api/whatif", "/api/feedback", "/api/recall"}
 
 
 def private_data(data):

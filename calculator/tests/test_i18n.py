@@ -37,7 +37,7 @@ const raw=src.slice(src.indexOf('const T = ')+10,src.indexOf('\\n\\n  const I18N
 const base=vm.runInNewContext('('+raw.replace(/;\\s*$/,'')+')').en;
 const params=s=>Array.from(s.matchAll(/\\{([^}]+)\\}/g),m=>m[1]).sort().join(',');
 const failures=[];
-for(const code of ['es','id','de','ru']) for(const [key,text] of Object.entries(base)) {
+for(const code of require('./static/locales.js').codes) for(const [key,text] of Object.entries(base)) {
   if(!I.ui[code][key]) failures.push(code+': missing '+key);
   else if(params(text)!==params(I.ui[code][key])) failures.push(code+': parameters '+key);
 }
@@ -80,12 +80,17 @@ console.log(JSON.stringify(failures));
             engine.m("人名", "Please choose Wrong token's first skill level",
                      key="Please choose {p0}'s first skill level", args={"p0": "Wrong token"}),
         ]
-        output = self.js("console.log(JSON.stringify(Object.fromEntries(['es','id','de','ru'].map(code=>[code,input.map(m=>I.message(m,code))]))));", messages)
+        output = self.js("console.log(JSON.stringify(Object.fromEntries(I.supported.filter(code=>!['zh','en'].includes(code)).map(code=>[code,input.map(m=>I.message(m,code))]))));", messages)
+        self.assertEqual(sorted(output), sorted(set(engine.SUPPORTED_LANGUAGES) - {"zh", "en"}))
         for code, rows in output.items():
             with self.subTest(language=code):
                 for source, translated in zip(messages, rows):
                     self.assertNotEqual(translated, source["en"])
-                    self.assertNotRegex(translated, r"[\u4e00-\u9fff]")
+                    if code == "ja":  # Japanese uses kanji too: require kana and no Chinese source text instead.
+                        self.assertRegex(translated, r"[\u3040-\u30ff]")
+                        self.assertNotIn(source["zh"], translated)
+                    else:
+                        self.assertNotRegex(translated, r"[\u4e00-\u9fff]")
                     self.assertNotRegex(translated, r"\{p\d+\}")
                 self.assertIn("86,000", rows[0])
                 self.assertIn("90,000", rows[0])
@@ -97,13 +102,22 @@ console.log(JSON.stringify(failures));
 
     def test_browser_language_detection(self):
         result = self.js("console.log(JSON.stringify(input.map(list=>I.detect(list))));", [
-            ["es-MX"], ["id-ID"], ["de-AT"], ["ru-RU"], ["zh-Hant"], ["fr-FR", "de-DE"], ["fr-FR"], ["in-ID"], []])
-        self.assertEqual(result, ["es", "id", "de", "ru", "zh", "de", "en", "id", "en"])
+            ["es-MX"], ["id-ID"], ["de-AT"], ["ru-RU"], ["zh-Hant"], ["fr-FR", "de-DE"], ["fr-FR"], ["in-ID"], [],
+            ["ja-JP"], ["ko-KR"], ["pt-BR"], ["pt-PT"], ["ar-SA"], ["ar"], ["fr-FR", "ar-EG"]])
+        self.assertEqual(result, ["es", "id", "de", "ru", "zh", "de", "en", "id", "en", "ja", "ko", "pt", "pt", "ar", "ar", "ar"])
+
+    def test_only_arabic_reads_right_to_left(self):
+        result = self.js("console.log(JSON.stringify(I.supported.filter(code=>I.rtl(code))));", None)
+        self.assertEqual(result, ["ar"])
+        self.assertEqual(self.js("console.log(JSON.stringify(Object.keys(I.names)));", None), list(engine.SUPPORTED_LANGUAGES))
+        html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertEqual([code for code in engine.SUPPORTED_LANGUAGES if f'<option value="{code}" lang="{code}"' in html],
+                         list(engine.SUPPORTED_LANGUAGES))
 
     def test_indonesian_does_not_use_hero_internal_id(self):
         result = self.js("console.log(JSON.stringify(I.supported.map(code=>I.heroName(input,code))));",
                          {"id": "zoe", "zh": "佐伊", "en": "Zoe"})
-        self.assertEqual(result, ["佐伊", "Zoe", "Zoe", "Zoe", "Zoe", "Zoe"])
+        self.assertEqual(result, ["佐伊"] + ["Zoe"] * (len(engine.SUPPORTED_LANGUAGES) - 1))
 
     def test_request_languages_and_meta(self):
         raw = {"player": {"name": "Language test"}, "inventory": {"inf": 10000},
