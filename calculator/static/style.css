@@ -290,6 +290,39 @@ label.check input { width: 20px; height: 20px; margin: 0; accent-color: var(--ac
 .recall .fbmsg { flex-basis: 100%; min-height: 0; margin: 0 2px; }
 .recall .fbmsg:empty { margin-top: -8px; }
 .help.recalled { color: var(--text); background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: 8px; padding: 6px 10px; }
+/* Joining cap (new option): a solid accent banner at the top of the form, a "New" tag, and a highlighted card around the field. */
+.newtag {
+  font-size: .72rem; font-weight: 800; line-height: 1.6; padding: 0 8px; border-radius: 999px; white-space: nowrap;
+  color: var(--accent-text); background: var(--accent);
+}
+#form > .capbanner {
+  display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin: 0 0 16px; padding: 14px 18px;
+  border-radius: 16px; background: var(--accent); color: var(--accent-text);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+.capbanner .newtag { color: var(--accent); background: var(--accent-text); font-size: .8rem; padding: 1px 10px; }
+.capbanner p { margin: 0; flex: 1 1 240px; font-size: 1.02rem; font-weight: 700; line-height: 1.5; }
+.capbanner strong { font-size: 1.12em; font-weight: 900; font-variant-numeric: tabular-nums; }
+.capbanner .btn { flex: none; background: var(--surface); color: var(--text); border-color: transparent; }
+.capfield {
+  margin-top: 16px; padding: 12px 14px 14px; border: 2px solid var(--accent); border-radius: 14px; background: var(--accent-soft);
+}
+.capnote {
+  margin: 10px 0 0; padding: 2px 0 2px 12px; border-left: 3px solid var(--accent);
+  color: var(--text); font-size: .9rem; line-height: 1.6;
+}
+.capfield.flash { animation: capflash 1.6s ease-out; }
+@keyframes capflash { 0%, 35% { box-shadow: 0 0 0 4px var(--focus); } 100% { box-shadow: 0 0 0 4px transparent; } }
+@media (prefers-reduced-motion: reduce) { .capfield.flash { animation: none; } }
+.capline { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: 8px 0 0; }
+.captag {
+  font-weight: 800; font-size: .92rem; padding: 3px 12px; border-radius: 999px; border: 1.5px solid var(--accent);
+  background: var(--accent-soft); color: var(--text); font-variant-numeric: tabular-nums;
+}
+.capline-foot { margin: 12px 0 0; }
+/* Phones: full-width cap box, and the cap line moves under the march table so the first screen still shows march 1. */
+@media (max-width: 640px) { .capfield .grid.two { grid-template-columns: 1fr; } .capline-head { display: none; } }
+@media (min-width: 641px) { .capline-foot { display: none; } }
 
 /* Hero groups and full-card toggles: color and a checkmark when selected; grayscale and a dashed border otherwise. */
 .minibtns { display: flex; gap: 6px; }
@@ -460,6 +493,8 @@ details.adv > summary { padding: 18px 34px 18px 0; flex-wrap: wrap; row-gap: 2px
 .mrow.top .mname { background: var(--accent); color: var(--accent-text); }
 .mrole { font-size: .93rem; font-weight: 700; line-height: 1.35; }
 .rl-sub { color: var(--muted); font-weight: 600; }
+/* Generic description of the strongest / second rally: its own line under the tier name, spanning to the row end so long languages don't squeeze into the name column. */
+.rl-note { grid-column: 2 / -1; grid-row: 2; font-size: .8rem; font-weight: 600; line-height: 1.35; color: var(--muted); }
 /* Troop mix of each march: three proportional segments split by 2px gaps; the numbers carry the values. */
 .mbar { display: flex; gap: 2px; height: 6px; margin: 8px 0 0; border-radius: 999px; overflow: hidden; max-width: 320px; }
 .mbar > span { display: block; min-width: 0; }
@@ -774,6 +809,7 @@ html:lang(ar) body { font-family: -apple-system, BlinkMacSystemFont, "Geeza Pro"
 [dir="rtl"] details.sgroup > summary { padding: 14px 0 12px 34px; }
 [dir="rtl"] details.adv > summary::after, [dir="rtl"] details.sgroup > summary::after { right: auto; left: 6px; }
 [dir="rtl"] .help.recalled { border-left: 0; border-right: 3px solid var(--accent); }
+[dir="rtl"] .capnote { border-left: 0; border-right: 3px solid var(--accent); padding: 2px 12px 2px 0; }
 [dir="rtl"] .hgcount, [dir="rtl"] .submitbar .btn { margin-left: 0; margin-right: auto; }
 [dir="rtl"] .hero .ck { right: auto; left: -6px; }
 [dir="rtl"] .advnote { padding-left: 0; padding-right: 38px; }

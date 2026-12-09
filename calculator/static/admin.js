@@ -271,6 +271,7 @@
       el("div", { text: "Infantry " + fmt(inp.inventory.inf) }), el("div", { text: "Cavalry " + fmt(inp.inventory.cav) }),
       el("div", { text: "Archers " + fmt(inp.inventory.arc) }), el("div", { text: "Capacity without heroes " + fmt(inp.base) }),
       el("div", { text: "Marches " + inp.marches }), el("div", { text: "Own rally " + (inp.self_rally ? "Yes" : "No") }),
+      el("div", { text: "Joining cap " + (!("join_cap" in inp) ? "alliance default (older record)" : inp.join_cap === null ? "none" : fmt(inp.join_cap)) }),
       el("div", { text: "Strongest rally access " + (inp.top_access ? "Yes" : "No") }), el("div", { text: "Language " + (LANG_NAMES[inp.lang] || inp.lang || "Chinese") })));
     const owned = Object.entries(inp.owned).map(([hid, v]) => hz(hid) + (v.s1 ? " Lv" + v.s1 : "") +
       (v.cap && v.cap !== 13470 ? " (capacity " + fmt(v.cap) + ")" : ""));

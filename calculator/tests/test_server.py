@@ -254,6 +254,53 @@ class TestServerAudit(TestServer):
                 self.assertEqual(st, 400, (path, body))
                 self.assertIn("zh", out["error"])
 
+    def test_joining_cap_input(self):
+        """The joining cap travels with the request and is saved with the plan: missing = alliance default, blank = no cap."""
+        cases = (("上限-缺省", ..., 79000, "79000"), ("上限-不限", None, None, "No cap"),
+                 ("上限-空白", "", None, "No cap"), ("上限-十万", "100,000", 100000, "100000"))
+        for name, cap, want, _ in cases:
+            raw = self.small(name, "")
+            if cap is not ...:
+                raw["join_cap"] = cap
+            st, d = self.call("/api/plan", raw)
+            self.assertEqual((st, d["saved"], d["result"]["join_cap"]), (200, True, want), name)
+            for x in d["result"]["marches"]:
+                if x["role"] != "self":
+                    self.assertEqual(x["limit"], x["capacity"] if want is None else min(x["capacity"], want), name)
+        raw = self.small("上限-试算", "")
+        raw["join_cap"] = None
+        st, d = self.call("/api/whatif", raw)
+        self.assertEqual((st, d["result"]["join_cap"]), (200, None))
+        st, d = self.call("/api/plan", dict(self.small("上限-错", ""), join_cap=5000))
+        self.assertEqual(st, 400)
+        self.assertIn("10,000", d["error"]["zh"])
+
+        con = sqlite3.connect(server.DB_PATH)
+        con.row_factory = sqlite3.Row
+        rows = {r["name"]: r for r in con.execute("SELECT *, 'n' || name AS k FROM submissions WHERE name LIKE '上限-%'")}
+        limits = con.execute("""SELECT m.cap_limit, m.capacity FROM marches m JOIN submissions s ON s.id = m.submission_id
+                                WHERE s.name = '上限-不限' AND m.role <> 'self'""").fetchall()
+        con.close()
+        self.assertEqual(set(rows), {name for name, *_ in cases})
+        for name, _, want, _ in cases:
+            self.assertEqual(json.loads(rows[name]["input"])["join_cap"], want, name)
+        self.assertTrue(limits and all(lim == cap for lim, cap in limits))
+        self.assertEqual(server.member_summary(rows["上限-不限"], {})["join_cap"], None)
+        older = dict(rows["上限-缺省"])
+        old_input = json.loads(older["input"])
+        del old_input["join_cap"]
+        older["input"] = json.dumps(old_input)
+        self.assertEqual(server.member_summary(older, {})["join_cap"], "default")   # Saved before the field existed.
+
+        st, csv_bytes = self.call("/api/admin/export.csv", admin=True)
+        table = list(csv.reader(io.StringIO(csv_bytes.decode("utf-8-sig"))))
+        col = table[0].index("Joining cap")
+        self.assertEqual(table[0][col - 1], "Marches")
+        cells = {r[1]: r[col] for r in table[1:]}
+        for name, _, _, cell in cases:
+            self.assertEqual(cells[name], cell, name)
+        self.remove(lambda mb: mb["name"].startswith("上限-"))
+
     def test_spreadsheet_formula(self):
         """A name such as =1+1 must be exported as escaped spreadsheet text (audit issue 4)."""
         for name in ("=1+1", "+cmd", "-2+3", "@SUM(A1)"):

@@ -1,10 +1,10 @@
 {
   "_description": [
     "Administrator-managed alliance settings. Changes apply to the next calculation without restarting the server.",
-    "join_cap / join_min: per-member upper limit and recommended minimum when joining rallies. Own rallies are limited only by march capacity. join_cap is 79000 since 2026-12-08 (alliance red line; 95000 from 2026-12-02, 100000 before). join_min 0 means no minimum (set 2026-11-29 for maximum damage; the alliance had recommended 90000).", "objective: expected (V8, default) maximizes probability-weighted damage exactly on a 100-troop grid, with each damage model calibrated to the V7.3 reference plan; robust restores the V7.3 sum(probability*log(damage)) allocator.",
+    "join_cap / join_min: per-member upper limit and recommended minimum when joining rallies. Own rallies are limited only by march capacity. Since 2026-12-10 join_cap is the default of the member page's joining-cap field: members may clear it (no cap, BT1) or type another cap; null here makes no cap the default. join_cap is 79000 since 2026-12-08 (alliance red line; 95000 from 2026-12-02, 100000 before). join_min 0 means no minimum (set 2026-11-29 for maximum damage; the alliance had recommended 90000).", "objective: expected (V8, default) maximizes probability-weighted damage exactly on a 100-troop grid, with each damage model calibrated to the V7.3 reference plan; robust restores the V7.3 sum(probability*log(damage)) allocator.",
     "tiers: joining rally tiers assigned in order; per_member controls marches per member in a tier. An optional tier allows members to opt out.",
     "weight / range: relative whole-rally weight (regular rally = 1) and conservative/optimistic range. These V7.3 model assumptions are not an official formula; recalibrate from battle reports.",
-    "leaders: rally leader names shown in dispatch guidance.",
+    "leaders: rally leader names shown in dispatch guidance. Blank since 2026-12-10 so one page serves both bear traps: the plan labels the top and second rallies with a generic description instead (app.js note_top / note_second).",
     "joining_leads lists heroes the alliance accepts in the first slot of a joining march. When none is available, send troops with all three hero slots empty.",
     "lead_order: first-skill class tie-breaker for joining leaders at the same level. V7.3 ranks attack before lethality for a separate multiplier; move lethality first if the strongest rally already has many attack skills. Other classes are damage-taken, chance-damage, and damage-over-time."
   ],
@@ -42,8 +42,8 @@
   },
   "whatif": {"_description": "Fast unsaved replanning after slider release. Fewer iterations introduce about 0.03% error, comparable to rounding error.", "iters": 400, "line_search": 24, "rate_per_10min": 120},
   "tiers": [
-    {"id": "top", "zh": "最强车", "en": "Strongest rally", "leaders": "WERDAN", "weight": 4.6, "range": [2.5, 6.9], "per_member": 1, "optional": true},
-    {"id": "second", "zh": "第二强车", "en": "2nd strongest rally", "leaders": "dutl", "weight": 1.6, "range": [1.1, 2.5], "per_member": 1},
+    {"id": "top", "zh": "最强车", "en": "Strongest rally", "leaders": "", "weight": 4.6, "range": [2.5, 6.9], "per_member": 1, "optional": true},
+    {"id": "second", "zh": "第二强车", "en": "2nd strongest rally", "leaders": "", "weight": 1.6, "range": [1.1, 2.5], "per_member": 1},
     {"id": "early", "zh": "普通车（早加入）", "en": "Regular rally (join early)", "leaders": "", "weight": 1.15, "range": [1.0, 1.34], "per_member": 2},
     {"id": "late", "zh": "普通车（补位）", "en": "Regular rally (fill-in)", "leaders": "", "weight": 1.0, "range": null, "per_member": 99}
   ]

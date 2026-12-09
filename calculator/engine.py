@@ -176,6 +176,14 @@ def can_lead(hero, alliance):
             and hero["s1"]["offensive"] is True and hero.get("rarity") != "R")
 
 
+JOIN_CAP_RANGE = (10_000, 1_000_000)
+
+
+def join_cap(inp, alliance):
+    """Per-march cap when joining someone else's rally: the member's entry, else the alliance default. None = no cap."""
+    return inp["join_cap"] if "join_cap" in inp else alliance.get("join_cap")
+
+
 def parse_input(raw, alliance, heroes, tables=None):
     if not isinstance(raw, dict):
         raise InputError(m("数据格式不对", "Bad request"))
@@ -196,6 +204,12 @@ def parse_input(raw, alliance, heroes, tables=None):
         raise InputError(m("兵力不能全是 0", "Troop counts can't all be 0"))
     base = _int(raw.get("base_capacity"), 1_000, 1_000_000, ("不带英雄时的出征容量", "March capacity without heroes"))
     n = _int(raw.get("marches"), 1, int(alliance.get("max_marches", 8)), ("队数", "Number of marches"))
+    # Joining cap: a request without the field (older pages) keeps the alliance default; a blank entry means no cap.
+    if "join_cap" in raw:
+        jc = None if _blank(raw.get("join_cap")) else _int(raw.get("join_cap"), JOIN_CAP_RANGE[0], JOIN_CAP_RANGE[1],
+                                                         ("参加集结每队上限", "Joining march cap"))
+    else:
+        jc = alliance.get("join_cap")
 
     owned = {}
     for hid, info in _dict(raw, "heroes").items():
@@ -229,7 +243,7 @@ def parse_input(raw, alliance, heroes, tables=None):
     effective_stats = raw_stats if self_rally else {"hunt": raw_stats.get("hunt")}
     return {
         "lang": lang,
-        "name": name, "gid": gid, "inventory": inv, "base": base, "marches": n,
+        "name": name, "gid": gid, "inventory": inv, "base": base, "marches": n, "join_cap": jc,
         "self_rally": self_rally, "top_access": bool(raw.get("top_access", True)),
         "owned": owned, "x0": x0,
         "stats": parse_stats(effective_stats, tables or load_tables(), lang),
@@ -398,12 +412,13 @@ def assign_heroes(inp, roles, alliance, heroes):
         used.add(h)
 
     # Add distinct-type capacity fillers only to marches with a leader; prefer non-leaders, larger capacity, then R/SR rarity.
-    join_cap = alliance["join_cap"]
+    # Without a joining cap every led march fills all three hero slots, since each hero adds capacity.
+    cap = join_cap(inp, alliance)
     rarity = {"R": 0, "SR": 1, "SSR": 2}
     for i in joins:
         if not team[i]:
             continue
-        while inp["base"] + sum(owned[h]["cap"] for h in team[i]) < join_cap:
+        while cap is None or inp["base"] + sum(owned[h]["cap"] for h in team[i]) < cap:
             have = {by_id[h]["type"] for h in team[i]}
             pool = sorted((h for h in owned if h not in used and by_id[h]["type"] not in have),
                           key=lambda h: (h in leads, -owned[h]["cap"],
@@ -508,7 +523,8 @@ def build_model(inp, roles, team, alliance):
     n = len(roles)
     inv = dict(inp["inventory"])
     capacity = [inp["base"] + sum(inp["owned"][h]["cap"] for h in team[i]) for i in range(n)]
-    limit = [c if r["role"] == "self" else min(c, alliance["join_cap"]) for c, r in zip(capacity, roles)]
+    cap = join_cap(inp, alliance)
+    limit = [c if r["role"] == "self" or cap is None else min(c, cap) for c, r in zip(capacity, roles)]
     min_inf = min(int(alliance.get("min_inf_per_march", 0)), inv["inf"] // n)
     groups = {}
     for r in roles:
@@ -823,18 +839,22 @@ def compute(raw, alliance=None, heroes=None, solver=None, fast=False, tables=Non
                   "want": list(info["want"]), "grain": int(alliance.get("round_to", 100))},
     }
 
+    cap = join_cap(inp, alliance)
     tips = [
         m("把每一队存成部队编组（头像 → 部队 → 部队编组 → x0–x6），储存时选「按士兵数量储存」。按比例储存会按容量自动装满，可能超过联盟上限。",
           "Save each march as a troop preset (x0–x6), choosing to save by troop count, not by ratio. Saving by ratio fills to capacity and can exceed the alliance cap."),
         m("英雄按列出的顺序放：参加队的第一个就是首位，只有它的首技能在别人的车里生效。",
           "Place heroes in the listed order: in a joining march the first one is the lead, and only its first skill counts in someone else's rally."),
-        (m(f"参加别人的集结每队最多 {alliance['join_cap']:,}，推荐 {alliance.get('join_min', 0):,} 以上；自己开车不限。按表里的数填，不要拉满。",
-          f"Joining marches: at most {alliance['join_cap']:,}, ideally {alliance.get('join_min', 0):,}+; your own rally has no cap. Type in the numbers from the table instead of maxing out.", key='Joining marches: at most {p0}, ideally {p1}+; your own rally has no cap. Type in the numbers from the table instead of maxing out.', args={'p0': f"{alliance['join_cap']:,}", 'p1': f"{alliance.get('join_min', 0):,}"})
+        (m("参加别人的集结这次不限人数：每队和自己开的车一样，只受部队容量限制。按表里的数填。",
+           "Joining marches have no cap this time: like your own rally, each is limited only by its march capacity. Type in the numbers from the table.")
+         if cap is None else
+         m(f"参加别人的集结每队最多 {cap:,}，推荐 {alliance.get('join_min', 0):,} 以上；自己开车不限。按表里的数填，不要拉满。",
+          f"Joining marches: at most {cap:,}, ideally {alliance.get('join_min', 0):,}+; your own rally has no cap. Type in the numbers from the table instead of maxing out.", key='Joining marches: at most {p0}, ideally {p1}+; your own rally has no cap. Type in the numbers from the table instead of maxing out.', args={'p0': f"{cap:,}", 'p1': f"{alliance.get('join_min', 0):,}"})
          if alliance.get("join_min") else
-         m(f"参加别人的集结每队最多 {alliance['join_cap']:,}；自己开车只受部队容量限制。按表里的数填，不要直接拉满。",
-           f"Joining marches: at most {alliance['join_cap']:,}; your own rally is limited only by march capacity. Type in the numbers from the table instead of maxing out.",
+         m(f"参加别人的集结每队最多 {cap:,}；自己开车只受部队容量限制。按表里的数填，不要直接拉满。",
+           f"Joining marches: at most {cap:,}; your own rally is limited only by march capacity. Type in the numbers from the table instead of maxing out.",
            key="Joining marches: at most {p0}; your own rally is limited only by march capacity. Type in the numbers from the table instead of maxing out.",
-           args={"p0": f"{alliance['join_cap']:,}"})),
+           args={"p0": f"{cap:,}"})),
         m("填好后，出征页底部的士兵比例应和表里「游戏显示」一致（按出征容量算）。",
           "After entering the numbers, the troop ratio at the bottom of the march screen should match the 'in game' percentages (they're shares of march capacity)."),
         m("兵力变了（练兵、伤兵）就重新算一次，再重新储存编组。",
@@ -842,6 +862,7 @@ def compute(raw, alliance=None, heroes=None, solver=None, fast=False, tables=Non
     ]
     result = {
         "player": {"name": inp["name"], "gid": inp["gid"]},
+        "join_cap": cap,   # The joining cap this plan used; None = no cap.
         "marches": out,
         "dispatch": dispatch_steps(out),
         "used": used, "idle": idle, "inventory": inp["inventory"],

@@ -66,6 +66,12 @@
   <!-- 1. Member profile -->
   <section class="view" id="view-form" role="tabpanel" aria-labelledby="tab-form">
     <form id="form" novalidate>
+      <!-- New option: tell every member the joining cap is now an input, and which cap this plan will use. -->
+      <aside class="capbanner" id="capBanner" aria-labelledby="capBannerText">
+        <span class="newtag" data-i18n="new_tag">New</span>
+        <p id="capBannerText"></p>
+        <button type="button" class="btn small" id="capBannerGo" data-i18n="cap_go">Change the cap</button>
+      </aside>
       <section class="sec" aria-labelledby="h-who">
         <h2 class="sectitle" id="h-who" data-i18n="s_who">About you</h2>
         <p class="help" data-i18n="form_guide">Enter your game name, troops and heroes, then tap Generate plan to see how many troops to send in each march.</p>
@@ -129,6 +135,15 @@
             </div>
           </div>
           <p class="help" id="baseHint"><span data-i18n="base_hint">On the march screen with no heroes placed, the number after “/” at the top.</span><span id="capHint"></span></p>
+          <div class="capfield" id="capField">
+            <div class="grid two">
+              <div class="fld" data-f="join_cap">
+                <label for="join_cap"><span data-i18n="join_cap">Joining march cap</span><span class="newtag" data-i18n="new_tag">New</span></label>
+                <input id="join_cap" inputmode="numeric" autocomplete="off" aria-describedby="joinCapHint">
+              </div>
+            </div>
+            <p class="capnote" id="joinCapHint"></p>
+          </div>
           <div class="checks">
             <label class="check"><input type="checkbox" id="self_rally" checked><span data-i18n="self_rally">I start my own rally (X0)</span></label>
             <label class="check"><input type="checkbox" id="top_access" checked><span id="topLabel"></span></label>

@@ -37,6 +37,9 @@
       march_legend: "出征条件", base: "不带英雄时的出征容量", base_hint: "出征页一个英雄都不放时，顶部人数「/」后面的数。",
       marches: "这次出几队", marches_opt: "{n} 队",
       self_rally: "我自己也开车（X0）", top_access: "我能进最强车",
+      join_cap: "参加集结每队上限", join_cap_none: "不限", r_cap: "参加集结上限：{cap}", new_tag: "新", cap_go: "去设置",
+      cap_banner: "参加别人集结的每队上限现在可以自己填了。当前：{cap}。",
+      join_cap_hint: "怎么填：按联盟对这场打熊的规定，默认 {cap}。不限人数就把这一格清空，参加的每队只受出征容量限制（带的英雄越多越大）；上限不一样就改成那个数，例如 {ex}，也可以写 100k。这一格只管参加别人集结的队伍，自己开的车不受影响。",
       s_heroes: "我的英雄", all_heroes: "全选", no_heroes_btn: "全不选",
       join_lead_hint: "参加别人的集结，只有{names}可放首位。没有可用首位时，只派士兵。",
       heroes_hint: "默认全选，点卡片取消你没有的英雄。能当首位的英雄要选首技能等级：英雄 → 技能 → 远征技能第一个。",
@@ -74,7 +77,7 @@
       copy: "复制方案", copied: "已复制，可以直接粘贴到聊天里。", copy_fail: "复制失败，请截图。", edit: "调整资料",
       saved_pin: "提交口令已设置：以后用这个游戏名 / ID 提交都要填同一个口令。",
       plan_dirty: "「填写资料」里改过了，还没重新生成；下面还是上次的方案。", plan_dirty_go: "去重新生成",
-      col_march: "队伍 / 去向", col_total: "合计", strongest: "最强", self_tag: "自开", lead: "首位", no_heroes: "不带英雄",
+      col_march: "队伍 / 去向", note_top: "BT活动中战力最强玩家的集结", note_second: "BT活动中第二战力最强玩家的集结", col_total: "合计", strongest: "最强", self_tag: "自开", lead: "首位", no_heroes: "不带英雄",
       total: "合计 {total} / 上限 {limit}", ingame: "游戏里显示 {inf}% · {cav}% · {arc}%（÷ 出征容量 {cap}）",
       expand_all: "展开全部队伍详情", collapse_all: "收起全部队伍详情", row_toggle: "{name} 的英雄和容量",
       dispatch: "每波怎么出", notes: "注意", info: "说明", tips: "在游戏里怎么设", model: "关于算法",
@@ -147,6 +150,9 @@
       base_hint: "On the march screen with no heroes placed, the number after “/” at the top.",
       marches: "How many marches", marches_opt: "{n} marches",
       self_rally: "I start my own rally (X0)", top_access: "I can get into the strongest rally",
+      join_cap: "Joining march cap", join_cap_none: "No cap", r_cap: "Joining cap: {cap}", new_tag: "New", cap_go: "Change the cap",
+      cap_banner: "You can now set the per-march cap for joining rallies. Current setting: {cap}.",
+      join_cap_hint: "How to fill it: use your alliance's rule for this bear hunt (default {cap}). No cap? Clear this box: each joining march is then limited only by its march capacity (more heroes, more room). A different cap? Enter it, e.g. {ex} or 100k. This only applies to marches joining someone else's rally; your own rally isn't affected.",
       s_heroes: "My heroes", all_heroes: "Select all", no_heroes_btn: "Clear all",
       join_lead_hint: "Only {names} may lead a march joining another rally. If none is available, send troops only.",
       heroes_hint: "All heroes start selected; tap a card to remove a hero you don't have. Heroes that can lead also need their first skill level: Hero → Skills → first expedition skill.",
@@ -185,7 +191,7 @@
       copy: "Copy plan", copied: "Copied — paste it into chat.", copy_fail: "Copy failed; please take a screenshot.", edit: "Edit info",
       saved_pin: "Your save code is set: later submissions with this name / ID need the same code.",
       plan_dirty: "You changed “Your info” but haven't generated again; this is still the previous plan.", plan_dirty_go: "Generate again",
-      col_march: "March / where", col_total: "Total", strongest: "Strongest", self_tag: "Own", lead: "Lead", no_heroes: "No heroes",
+      col_march: "March / where", note_top: "led by the highest-Power player in BT", note_second: "led by the 2nd-highest-Power player in BT", col_total: "Total", strongest: "Strongest", self_tag: "Own", lead: "Lead", no_heroes: "No heroes",
       total: "Total {total} / max {limit}", ingame: "In game: {inf}% · {cav}% · {arc}% (of march capacity {cap})",
       expand_all: "Show all march details", collapse_all: "Hide all march details", row_toggle: "{name}: heroes and capacity",
       dispatch: "Each wave", notes: "Check these", info: "Notes", tips: "Setting it up in game", model: "About the model",
@@ -306,6 +312,44 @@
 
   const labelMessage = (key) => Object.fromEntries(Object.entries(T).map(([code, dict]) => [code, dict[key]]));
 
+  // ---------- Joining cap (per march, when joining someone else's rally). Blank = no cap.
+  // Accepts locale-grouped digits or thousands written as 80k; anything else is returned as typed for validation.
+  function capDigits(v) {
+    const k = /^(\d{1,4})\s*k$/i.exec(String(v ?? "").normalize("NFKC").trim());
+    return k ? String(Number(k[1]) * 1000) : digits(v);
+  }
+  const capText = (c) => (c === null || c === undefined || c === "" ? t("join_cap_none") : fmt(c));
+  // Start from the alliance default; a shared link can preset the cap: ?cap=100000, ?cap=100k, or ?cap=none for no cap.
+  function initialCap() {
+    const q = new URLSearchParams(location.search);
+    if (q.has("cap")) {
+      const v = (q.get("cap") || "").trim().toLowerCase();
+      if (["", "0", "none", "no", "off", "unlimited", "不限"].includes(v)) return "";
+      const d = capDigits(v);
+      if (/^\d+$/.test(d)) return fmt(d);
+    }
+    return meta.join_cap === null || meta.join_cap === undefined ? "" : fmt(meta.join_cap);
+  }
+  // The banner at the top of the form and the note under the field always show the cap the next plan will use.
+  function renderCapInfo() {
+    if (!meta) return;
+    const raw = $("#join_cap").value.trim(), d = capDigits(raw);
+    const shown = !raw ? t("join_cap_none") : /^\d+$/.test(d) ? fmt(d) : raw;
+    const [pre, post] = t("cap_banner", { cap: "\u0000" }).split("\u0000");
+    const p = $("#capBannerText");
+    p.textContent = "";
+    p.append(pre, el("strong", { text: shown }), post || "");
+    $("#joinCapHint").textContent = t("join_cap_hint", { cap: capText(meta.join_cap), ex: fmt(100000) });
+  }
+  function goCap() {
+    const box = byId("capField");
+    box.scrollIntoView({ behavior: "smooth", block: "center" });
+    byId("join_cap").focus({ preventScroll: true });
+    box.classList.remove("flash");
+    void box.offsetWidth;   // Restart the highlight animation.
+    box.classList.add("flash");
+  }
+
   function el(tag, attrs, ...kids) {
     const e = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs || {})) {
@@ -357,6 +401,7 @@
     lb.value = lang;
     lb.setAttribute("aria-label", t("language"));
     $("#base").placeholder = fmt(86000);   // Format example numbers for the selected locale too.
+    $("#join_cap").placeholder = t("join_cap_none");
     updatePinToggle();
     const bulk = $("#bulkS1"), bulkLevel = bulk.value;
     bulk.textContent = "";
@@ -371,6 +416,7 @@
       $("#topLabel").textContent = t("top_access");
       $("#joinLeadHint").textContent = gap() + t("join_lead_hint", { names: listJoin(meta.heroes.filter((h) => h.can_lead).map(hname)) });
       $("#capHint").textContent = gap() + t("cap_hint", { cap: fmt(meta.default_hero_capacity) });
+      renderCapInfo();
       fillMarches();
       renderHeroes();
       renderAdvanced();
@@ -918,6 +964,8 @@
     const baseCap = digits($("#base").value);
     if (!baseCap) addErr("base", t("e_base"), t("base") + colon() + t("e_req"));
     else if (!/^\d+$/.test(baseCap)) addErr("base", t("e_int", { v: fmt(86000) }), t("base") + colon() + t("e_int", { v: fmt(86000) }));
+    const joinCap = capDigits($("#join_cap").value);   // Blank = no cap; the server checks the range.
+    if (joinCap && !/^\d+$/.test(joinCap)) addErr("join_cap", t("e_int", { v: fmt(79000) }), t("join_cap") + colon() + t("e_int", { v: fmt(79000) }));
     const heroes = {};
     const mine = meta.heroes.filter((h) => owned[h.id]);
     for (const h of mine) {
@@ -942,7 +990,7 @@
     const player = { name, gid };
     if (pin) player.pin = pin;
     return {
-      lang, player, inventory: inv, base_capacity: baseCap,
+      lang, player, inventory: inv, base_capacity: baseCap, join_cap: joinCap || null,
       marches: Number($("#marches").value), self_rally: $("#self_rally").checked, top_access: $("#top_access").checked,
       x0: Object.assign({}, x0), heroes, stats,
     };
@@ -1073,9 +1121,14 @@
     return i >= 0 ? i : res.marches.findIndex((x) => x.role === "second");
   }
 
+  // The strongest and second rallies get a generic description so one page serves both bear traps; other tiers keep any configured leader names.
+  function roleNote(x) {
+    return x.role === "top" || x.role === "second" ? t("note_" + x.role) : x.leaders || "";
+  }
+
   // Split a parenthetical suffix onto its own mobile line rather than wrapping within words.
   function roleParts(x) {
-    const label = L(x.role_label) + (x.leaders ? paren(x.leaders) : "");
+    const label = L(x.role_label);
     const m = label.match(/^(.*?)(\s*[（(].*)$/);   // Keep the preceding English space with the suffix.
     return m && m[1] ? [m[1], m[2]] : [label, ""];
   }
@@ -1142,7 +1195,7 @@
     copyBtn.addEventListener("click", () => copyPlan(copyBtn, copyMsg, res, null));
     const head = el("section", { class: "pcard planhead-card", "aria-labelledby": "planTitle" },
       el("div", { class: "planhead" },
-        el("div", { class: "ph-text" }, el("h2", { id: "planTitle", tabindex: "-1", text: t("r_title", { name: res.player.name }) })),
+        el("div", { class: "ph-text" }, el("h2", { id: "planTitle", tabindex: "-1", text: t("r_title", { name: res.player.name }) }), capLine(res, "head")),
         el("div", { class: "ph-actions" }, copyBtn,
           el("button", { type: "button", class: "btn", id: "editBtn", text: t("edit"), onclick: () => setTab("form", true) }))),
       kpiTiles(res), el("p", { class: "damage-total", text: damageUnit() + " · " + damageValue(100) }), damageScale(), copyMsg);
@@ -1162,7 +1215,7 @@
     v.append(head);
     // The guide goes below the table so the phone's first screen still reaches the first march.
     v.append(el("div", { class: "pcard pmarches" },
-      marchTable(res, null, "pm", openRows), el("p", { class: "help", text: t("plan_guide") })));
+      marchTable(res, null, "pm", openRows), capLine(res, "foot"), el("p", { class: "help", text: t("plan_guide") })));
     const grid = el("div", { class: "pgrid" + (res.notes.length ? " two" : "") });
     grid.append(el("section", { class: "pcard psec", "aria-labelledby": "h-dispatch" },
       el("h3", { id: "h-dispatch", text: t("dispatch") }),
@@ -1212,11 +1265,13 @@
       const isOpen = open.has(i);
       const r0 = ref ? ref.marches[i] : null;
       const [rMain, rSub] = roleParts(x);
+      const note = roleNote(x);
       const btn = el("button", { type: "button", class: "mtoggle", "aria-expanded": String(isOpen), "aria-controls": did },
         el("span", { class: "mname", text: x.name }),
         el("span", { class: "mrole" }, el("span", { class: "rl-main", text: rMain }), rSub ? el("span", { class: "rl-sub", text: rSub }) : null),
         el("span", { class: "msub", text: t("col_total") + " " + fmt(x.total) }),
-        el("span", { class: "chev", "aria-hidden": "true" }));
+        el("span", { class: "chev", "aria-hidden": "true" }),
+        note ? el("span", { class: "rl-note", text: paren(note).trim() }) : null);
       btn.addEventListener("click", () => {
         const now = btn.getAttribute("aria-expanded") !== "true";
         btn.setAttribute("aria-expanded", String(now));
@@ -1277,8 +1332,17 @@
     return sliders.filter(({ d }) => d.key in sv && sv[d.key] !== base.sv[d.key]).map(({ d }) => d.label + " " + d.text(sv[d.key]));
   }
 
+  // The joining cap this plan used, so plans made for different bear traps can be told apart. Shown under the title on wide
+  // screens and under the march table on phones, where the first screen must still reach the first march's troop numbers.
+  function capLine(res, where) {
+    if (!("join_cap" in res)) return null;
+    return el("p", { class: "capline capline-" + where }, el("span", { class: "captag", text: t("r_cap", { cap: capText(res.join_cap) }) }),
+      el("button", { type: "button", class: "linkbtn", text: t("cap_go"), onclick: () => { setTab("form", false); requestAnimationFrame(goCap); } }));
+  }
+
   function planText(res, hypoSv) {
     const lines = [t("copy_head", { name: res.player.name }) + (hypoSv ? " " + t("copy_hypo") : "")];
+    if ("join_cap" in res) lines.push(t("r_cap", { cap: capText(res.join_cap) }));
     if (hypoSv) {
       const ch = sliderChanges(hypoSv);
       if (ch.length) lines.push(t("copy_changes", { list: ch.join(lang === "zh" ? "；" : lang === "ja" ? "、" : lang === "ar" ? "؛ " : "; ") }));
@@ -1286,8 +1350,8 @@
     const damage = marchDamage(res);
     for (const [i, x] of res.marches.entries()) {
       const hs = x.heroes.map((h) => hname(h) + (h.lead ? "*" : "")).join("+") || t("no_heroes");
-      const leaders = x.leaders ? paren(x.leaders) : "";   // Match the page's locale-specific parentheses and spacing.
-      lines.push(x.name + " " + L(x.role_label) + leaders + colon() + hs + " | " +
+      const note = roleNote(x);   // Match the page's locale-specific parentheses and spacing.
+      lines.push(x.name + " " + L(x.role_label) + (note ? paren(note) : "") + colon() + hs + " | " +
         t("inf") + " " + fmt(x.troops.inf) + " " + t("cav") + " " + fmt(x.troops.cav) + " " + t("arc") + " " + fmt(x.troops.arc) +
         " = " + fmt(x.total) + " | " + damageUnit() + " · " + damageValue(damage[i]));
     }
@@ -2132,8 +2196,8 @@
   }
 
   // ---------- Startup
-  function prettify(input) {
-    input.addEventListener("blur", () => { const d = digits(input.value); if (/^\d+$/.test(d)) input.value = fmt(d); });
+  function prettify(input, parse = digits) {
+    input.addEventListener("blur", () => { const d = parse(input.value); if (/^\d+$/.test(d)) { input.value = fmt(d); if (input.id === "join_cap") renderCapInfo(); } });
   }
 
   async function start() {
@@ -2145,8 +2209,12 @@
       meta = await r.json();
     } catch (e) { serverError(labelMessage("e_network")); return; }
     meta.heroes.forEach((h) => { owned[h.id] = { s1: "" }; });  // Start with all heroes selected.
+    $("#join_cap").value = initialCap();
     applyLang();
     ["#inv_inf", "#inv_cav", "#inv_arc", "#base"].forEach((s) => prettify($(s)));
+    prettify($("#join_cap"), capDigits);
+    $("#join_cap").addEventListener("input", renderCapInfo);
+    $("#capBannerGo").addEventListener("click", goCap);
     $("#allHeroes").addEventListener("click", () => setAll(true));
     $("#noHeroes").addEventListener("click", () => setAll(false));
     $("#bulkS1").addEventListener("change", updateBulkState);

@@ -36,6 +36,9 @@ def sample_profile():
 def check_rules(tc, raw, res, alliance=ALLIANCE):
     """Assert rules that every valid result must satisfy, regardless of input profile."""
     inp = engine.parse_input(raw, alliance, HEROES)
+    if "join_cap" not in raw:   # Requests without the field keep the alliance default.
+        tc.assertEqual(inp["join_cap"], alliance["join_cap"])
+    tc.assertEqual(res["join_cap"], inp["join_cap"])
     seen = set()
     for x in res["marches"]:
         ids = [h["id"] for h in x["heroes"]]
@@ -46,7 +49,11 @@ def check_rules(tc, raw, res, alliance=ALLIANCE):
         tc.assertLessEqual(x["total"], x["limit"])
         tc.assertTrue(all(v >= 0 for v in x["troops"].values()))
         if x["role"] != "self":
-            tc.assertLessEqual(x["limit"], alliance["join_cap"])
+            # The member's joining cap (the alliance default when the request has none); no cap = march capacity.
+            if inp["join_cap"] is None:
+                tc.assertEqual(x["limit"], x["capacity"], x["name"])
+            else:
+                tc.assertLessEqual(x["limit"], inp["join_cap"])
             if ids:
                 tc.assertIn(ids[0], {"amane", "chenko", "yeonwoo", "amadeus"}, x["name"])
                 tc.assertTrue(x["heroes"][0]["lead"])
@@ -191,6 +198,118 @@ class TestProduction79(unittest.TestCase):
         old, _ = engine.compute(self.raw, alliance=dict(ALLIANCE_V73, join_cap=ALLIANCE["join_cap"]))
         v73 = allocator.expected_value([dict(x["troops"]) for x in old["marches"]], terms)
         self.assertGreater(ev / v73, 1.0005)  # About +0.09% at 79,000: with every march full, only the mix can differ.
+
+
+class TestJoinCapInput(unittest.TestCase):
+    """The joining cap is a member input since 2026-12-10, so one page serves both bear traps: BT2 keeps the alliance's 79,000,
+    BT1 has no cap. A request without the field keeps the alliance default; blank means no cap (joining marches are then
+    limited only by march capacity); a number caps every joining march. The own rally is never capped."""
+    BASE, HERO = 86000, 13470
+
+    @classmethod
+    def setUpClass(cls):
+        cls.raw = sample_profile()
+        cls.runs = {}
+        for label, cap in (("missing", ...), ("79000", 79000), ("none", None), ("blank", ""), ("80000", 80000),
+                           ("100000", "100,000"), ("200000", 200000)):
+            raw = cls.raw if cap is ... else dict(cls.raw, join_cap=cap)
+            cls.runs[label] = (raw,) + engine.compute(raw)
+
+    def plan(self, label):
+        return [(x["name"], [h["id"] for h in x["heroes"]], x["limit"], x["troops"]) for x in self.runs[label][1]["marches"]]
+
+    def test_every_variant_keeps_the_rules(self):
+        for label, (raw, res, inp) in self.runs.items():
+            with self.subTest(cap=label):
+                check_rules(self, raw, res)
+
+    def test_missing_field_keeps_alliance_default(self):
+        """Older pages send no join_cap: they still get BT2's 79,000 plan, identical to sending 79,000."""
+        self.assertNotIn("join_cap", self.raw)
+        self.assertEqual(self.runs["missing"][2]["join_cap"], ALLIANCE["join_cap"])
+        self.assertEqual(self.runs["missing"][1]["join_cap"], 79000)
+        self.assertEqual(self.plan("missing"), self.plan("79000"))
+
+    def test_blank_means_no_cap(self):
+        for label in ("none", "blank"):
+            with self.subTest(cap=label):
+                res, inp = self.runs[label][1:]
+                self.assertIsNone(inp["join_cap"])
+                self.assertIsNone(res["join_cap"])
+                for x in res["marches"][1:]:
+                    self.assertEqual(x["limit"], x["capacity"], x["name"])
+                    # Led marches take two capacity fillers; marches without an approved lead stay heroless.
+                    want = self.BASE + 3 * self.HERO if x["heroes"] else self.BASE
+                    self.assertEqual(x["capacity"], want, x["name"])
+                    self.assertTrue(x["heroes"] == [] or len(x["heroes"]) == 3, x["name"])
+                self.assertEqual(sum(res["idle"].values()), 0)   # 804,050 capacity holds all 645,799 troops.
+                self.assertTrue(any("不限人数" in n["zh"] for n in res["tips"]))
+        self.assertEqual(self.plan("none"), self.plan("blank"))
+
+    def test_cap_above_every_capacity_equals_no_cap(self):
+        self.assertEqual(self.runs["200000"][1]["join_cap"], 200000)
+        self.assertEqual(self.plan("200000"), self.plan("none"))
+
+    def test_custom_caps(self):
+        """80,000 is below one lead's capacity (99,470), so no fillers; 100,000 needs one filler (112,940) and caps there."""
+        for label, cap, heroes in (("80000", 80000, 1), ("100000", 100000, 2)):
+            with self.subTest(cap=label):
+                res, inp = self.runs[label][1:]
+                self.assertEqual((inp["join_cap"], res["join_cap"]), (cap, cap))
+                for x in res["marches"][1:]:
+                    self.assertEqual(x["limit"], min(x["capacity"], cap), x["name"])
+                    if x["heroes"]:
+                        self.assertEqual(len(x["heroes"]), heroes, x["name"])
+                tip = next(n for n in res["tips"] if "参加别人的集结每队最多" in n["zh"])
+                self.assertIn(f"{cap:,}", tip["zh"])
+                self.assertEqual(tip["_i18n"]["args"]["p0"], f"{cap:,}")
+        self.assertEqual(self.runs["missing"][1]["marches"][0]["total"], 126410)
+        for label in self.runs:   # The own rally is never capped.
+            self.assertEqual(self.runs[label][1]["marches"][0]["limit"], self.runs[label][1]["marches"][0]["capacity"])
+
+    def test_relaxing_the_cap_never_lowers_expected_damage(self):
+        sim = self.runs["none"][1]["sim"]
+        terms = allocator.expected_terms([tuple(k) for k in sim["models"]], [tuple(x) for x in sim["scen"]],
+                                         [dict(zip(T, row)) for row in sim["S"]])
+        ev = {label: allocator.expected_value([dict(x["troops"]) for x in self.runs[label][1]["marches"]], terms)
+              for label in ("79000", "80000", "100000", "none")}
+        self.assertLessEqual(ev["79000"], ev["80000"] * (1 + 1e-12))
+        self.assertLessEqual(ev["80000"], ev["100000"] * (1 + 1e-12))
+        self.assertLessEqual(ev["100000"], ev["none"] * (1 + 1e-12))
+        self.assertGreater(ev["none"] / ev["79000"], 1.10)   # About +13% for this profile when BT1 lifts the cap.
+
+    def test_no_cap_plan_is_optimal_on_the_fine_grid(self):
+        raw, res, inp = self.runs["none"]
+        sim = res["sim"]
+        terms = allocator.expected_terms([tuple(k) for k in sim["models"]], [tuple(x) for x in sim["scen"]],
+                                         [dict(zip(T, row)) for row in sim["S"]])
+        roles = engine.plan_roles(inp, ALLIANCE)
+        team = [[h["id"] for h in x["heroes"]] for x in res["marches"]]
+        cfg, marches, _, lim, lbs, _, _ = engine.build_model(inp, roles, team, ALLIANCE)
+        self.assertEqual(lim, [x["capacity"] for x in res["marches"]])
+        lo, hi = allocator.bounds(cfg, marches, lim)
+        fine = allocator.solve_expected(cfg["inventory"], lim, lo, hi, terms, 1, lbs, 0)
+        got = allocator.expected_value([dict(x["troops"]) for x in res["marches"]], terms)
+        best = allocator.expected_value(fine, terms)
+        self.assertLessEqual(got, best * (1 + 1e-12))
+        # Joining marches stay in whole hundreds: a full one stops at 126,400 of 126,410, about 0.002% below the 1-troop optimum.
+        self.assertGreater(got, best * (1 - 5e-5))
+        uneven = [x["name"] for x in res["marches"][1:] if any(v % 100 for v in x["troops"].values())]
+        self.assertLessEqual(len(uneven), 1, uneven)   # Remainders below 100 go to the own rally, else to one march.
+
+    def test_no_cap_without_own_rally(self):
+        raw = dict(self.raw, join_cap=None, self_rally=False)
+        res, inp = engine.compute(raw)
+        check_rules(self, raw, res)
+        self.assertTrue(all(x["role"] != "self" for x in res["marches"]))
+        self.assertTrue(all(x["limit"] == x["capacity"] for x in res["marches"]))
+
+    def test_bad_caps(self):
+        for cap in (0, 5000, 9999, 1_000_001, -1, "abc", "80k", 12.5, True):
+            with self.subTest(cap=cap), self.assertRaises(engine.InputError):
+                engine.compute(dict(self.raw, join_cap=cap))
+        for cap in (10_000, 1_000_000):
+            self.assertEqual(engine.compute(dict(self.raw, join_cap=cap))[1]["join_cap"], cap)
 
 
 def profile(**kw):

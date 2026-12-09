@@ -363,6 +363,8 @@ def member_summary(row, counts, ident=None):
         "has_pin": row["k"] in pins,
         "inventory": inp["inventory"], "total": sum(inp["inventory"].values()), "base": inp["base"],
         "marches": inp["marches"], "self_rally": inp["self_rally"], "top_access": inp["top_access"],
+        # Joining cap used for the plan: a number, None for no cap, or "default" for records saved before the field existed.
+        "join_cap": inp["join_cap"] if "join_cap" in inp else "default",
         "heroes": inp["owned"],
         "stats": inp.get("stats"),
         "x0_stats": res.get("x0_stats"),
@@ -458,7 +460,7 @@ def export_csv():
         writer.writerow([csv_cell(c) for c in row])
 
     put(["Submitted at", "In-game name", "Game ID", "Submissions", "Infantry", "Cavalry", "Archers", "Total troops", "Capacity without heroes", "Marches",
-                "Own rally", "Strongest rally access", "Owned heroes (first-skill level)"] + STAT_COLS + [f"X{i}" for i in range(width)])
+                "Joining cap", "Own rally", "Strongest rally access", "Owned heroes (first-skill level)"] + STAT_COLS + [f"X{i}" for i in range(width)])
     for r in rows:
         mb = member_summary(r, counts)
         heroes = "; ".join(names.get(h, h) + (f"({v['s1']})" if v.get("s1") else "") for h, v in mb["heroes"].items())
@@ -468,7 +470,9 @@ def export_csv():
             t = x["troops"]
             cells.append(f"{roles.get(x['role'], x['role'])}{(' (' + x['leaders'] + ')') if x['leaders'] else ''} | {hs} | {t['inf']}/{t['cav']}/{t['arc']}")
         put([mb["ts"], mb["name"], mb["gid"], mb["times"], mb["inventory"]["inf"], mb["inventory"]["cav"],
-                    mb["inventory"]["arc"], mb["total"], mb["base"], mb["marches"], "Yes" if mb["self_rally"] else "No",
+                    mb["inventory"]["arc"], mb["total"], mb["base"], mb["marches"],
+                    "No cap" if mb["join_cap"] is None else "Alliance default" if mb["join_cap"] == "default" else mb["join_cap"],
+                    "Yes" if mb["self_rally"] else "No",
                     "Yes" if mb["top_access"] else "No", heroes] + stats_cells(mb["stats"], mb["x0_stats"]) + cells)
     return ("﻿" + buf.getvalue()).encode("utf-8")  # UTF-8 BOM keeps Excel imports readable.
 
