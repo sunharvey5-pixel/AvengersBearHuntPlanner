@@ -14,12 +14,23 @@ TNAME = {"inf": "Infantry", "cav": "Cavalry", "arc": "Archers"}
 K_DEF = {"inf": 0.227, "cav": 0.682, "arc": 1.0}
 K_ARC = {"inf": 0.05, "cav": 0.2, "arc": 1.0}
 BASE_SCENARIO_PROBABILITY = 0.4
+# Damage-model probabilities, re-weighted 2026-12-11 (administrator-approved) from the 2026-12-10 BT2 battle reports:
+# 14 rallies under four leaders received different presets from the same member. After removing each rally's overall
+# level with the other members' damage (two-way fixed effects), the member's residual SD was 3.1% for sqrt default k,
+# 4.9% for linear default k, 6.3% for sqrt Archer-dominant, and 14.1% for linear Archer-dominant.
+# V8 weights used from 2026-11-30 to 2026-12-10, in the same order: 0.35, 0.30, 0.20, 0.15.
+MODEL_PROBS_2026_11 = (0.35, 0.30, 0.20, 0.15)
 DEFAULT_DAMAGE_MODELS = [
-    {"name": "sqrt default k", "prob": 0.35, "alpha": 0.5, "k": dict(K_DEF)},
-    {"name": "sqrt Archer-dominant", "prob": 0.30, "alpha": 0.5, "k": dict(K_ARC)},
-    {"name": "linear default k", "prob": 0.20, "alpha": 1.0, "k": dict(K_DEF)},
-    {"name": "linear Archer-dominant", "prob": 0.15, "alpha": 1.0, "k": dict(K_ARC)},
+    {"name": "sqrt default k", "prob": 0.80, "alpha": 0.5, "k": dict(K_DEF)},
+    {"name": "sqrt Archer-dominant", "prob": 0.05, "alpha": 0.5, "k": dict(K_ARC)},
+    {"name": "linear default k", "prob": 0.15, "alpha": 1.0, "k": dict(K_DEF)},
+    {"name": "linear Archer-dominant", "prob": 0.0, "alpha": 1.0, "k": dict(K_ARC)},
 ]
+
+
+def damage_models(probs):
+    """The four damage models with other probabilities (same order as DEFAULT_DAMAGE_MODELS)."""
+    return [dict(md, k=dict(md["k"]), prob=p) for md, p in zip(DEFAULT_DAMAGE_MODELS, probs)]
 
 
 def bounds(cfg, marches, caps):

@@ -74,13 +74,20 @@ def check_rules(tc, raw, res, alliance=ALLIANCE):
 
 class TestSolver(unittest.TestCase):
     def test_fast_solver_matches_original_and_reproduces_v73(self):
-        """Match the reference solver bit for bit and reproduce the V7.3 frozen reference allocation in fixtures/reference_plan.json."""
+        """Match the reference solver bit for bit and reproduce the V7.3 frozen reference allocation in fixtures/reference_plan.json.
+        The fixture was planned with the damage-model probabilities in use until 2026-12-10, so this test plans with them."""
         raw = sample_profile()
         inp = engine.parse_input(raw, ALLIANCE_V73, HEROES)
         roles = engine.plan_roles(inp, ALLIANCE_V73)
         v73 = [["zoe", "jabel", "marlin"], ["chenko", "saul"], ["yeonwoo", "petra", "howard"],
                ["amane", "fahd", "forrest"], ["amadeus", "hilde", "diana"], [], []]
-        cfg, marches, cap, lim, lbs, _, _ = engine.build_model(inp, roles, v73, ALLIANCE_V73)
+        current = allocator.DEFAULT_DAMAGE_MODELS
+        allocator.DEFAULT_DAMAGE_MODELS = allocator.damage_models(allocator.MODEL_PROBS_2026_11)
+        try:
+            cfg, marches, cap, lim, lbs, _, _ = engine.build_model(inp, roles, v73, ALLIANCE_V73)
+        finally:
+            allocator.DEFAULT_DAMAGE_MODELS = current
+        self.assertEqual([md["prob"] for md in cfg["scenarios"]["models"]], list(allocator.MODEL_PROBS_2026_11))
         lo, hi = allocator.bounds(cfg, marches, lim)
         x_old, _ = allocator.solve_robust(cfg, marches, lim, lo, hi, lbs=lbs)
         x_new = engine.robust_solve(cfg, marches, lim, lo, hi, lbs=lbs)
@@ -90,6 +97,20 @@ class TestSolver(unittest.TestCase):
             fixed = json.load(f)["plan"]
         for i in range(7):
             self.assertEqual([plan[i][t] for t in T], fixed[f"X{i}"], f"X{i}")
+
+    def test_damage_model_probabilities(self):
+        """Administrator-approved 2026-12-11 from the 2026-12-10 battle reports (see allocator.DEFAULT_DAMAGE_MODELS)."""
+        got = {md["name"]: md["prob"] for md in allocator.DEFAULT_DAMAGE_MODELS}
+        self.assertEqual(got, {"sqrt default k": 0.80, "sqrt Archer-dominant": 0.05,
+                               "linear default k": 0.15, "linear Archer-dominant": 0.0})
+        self.assertAlmostEqual(sum(got.values()), 1.0, places=12)
+        self.assertAlmostEqual(sum(allocator.MODEL_PROBS_2026_11), 1.0, places=12)
+        res, _ = engine.compute(sample_profile())  # The plan and the browser model use these probabilities.
+        sim = res["sim"]
+        for md in allocator.DEFAULT_DAMAGE_MODELS:
+            key = [md["alpha"]] + [md["k"][t] for t in T]
+            j = sim["models"].index(key)
+            self.assertAlmostEqual(sum(p for p, _, jj in sim["scen"] if jj == j), md["prob"], places=12, msg=md["name"])
 
 
 class TestMyAccount(unittest.TestCase):
