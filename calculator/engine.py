@@ -22,12 +22,15 @@ class InputError(ValueError):
     """Invalid member input; args[0] contains the bilingual {"zh": ..., "en": ...} message."""
 
 
-SUPPORTED_LANGUAGES = ("zh", "en", "es", "id", "de", "ru", "ja", "ko", "pt", "ar")
+SUPPORTED_LANGUAGES = ("zh", "zh-Hant", "en", "es", "id", "de", "ru", "ja", "ko", "pt", "ar")
 
 
 def language(value):
-    code = str(value or "zh").lower().replace("_", "-").split("-")[0]
-    code = "id" if code == "in" else code
+    parts = str(value or "zh").lower().replace("_", "-").split("-")
+    if parts[0] == "zh":  # Traditional script, or Taiwan / Hong Kong / Macau without an explicit Simplified script.
+        hant = "hant" in parts or ("hans" not in parts and len(parts) > 1 and parts[1] in ("tw", "hk", "mo"))
+        return "zh-Hant" if hant else "zh"
+    code = "id" if parts[0] == "in" else parts[0]
     return code if code in SUPPORTED_LANGUAGES else "zh"
 
 

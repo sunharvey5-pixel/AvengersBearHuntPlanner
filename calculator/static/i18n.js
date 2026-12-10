@@ -6,8 +6,36 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.BearI18n = api;
 })(typeof self !== "undefined" ? self : this, function (locales) {
-  const supported = ["zh", "en", ...locales.codes];
-  const names = { zh: "中文", en: "English", es: "Español", id: "Bahasa Indonesia", de: "Deutsch", ru: "Русский", ja: "日本語", ko: "한국어", pt: "Português", ar: "العربية" };
+  const supported = ["zh", "zh-Hant", "en", ...locales.codes];
+  const names = { zh: "简体中文", "zh-Hant": "繁體中文", en: "English", es: "Español", id: "Bahasa Indonesia", de: "Deutsch", ru: "Русский", ja: "日本語", ko: "한국어", pt: "Português", ar: "العربية" };
+  // Traditional Chinese (zh-Hant) is converted in the browser from the Simplified text, so the two always match.
+  // HANT_PHRASES covers words whose characters convert by context (出征 keeps 征; 複製 but 恢復) and uses Taiwan wording
+  // (預設, 設定, 資料, 儲存). HANT_CHARS pairs each Simplified character with its Traditional form; HANT_SAME lists the
+  // reviewed characters that stay the same. tests/test_i18n.py fails when page or server text uses a character in neither,
+  // so new text gets reviewed; admin-written text with an unreviewed character keeps that character as written.
+  const HANT_PHRASES = {
+    "复制": "複製", "重复": "重複", "复杂": "複雜", "回复": "回覆", "系数": "係數", "关系": "關係", "合并": "合併", "防御": "防禦",
+    "联系": "聯絡", "概率": "機率", "默认": "預設", "设置": "設定", "配置": "設定", "批量": "批次", "数据": "資料", "保存": "儲存", "刷新": "重新整理", "支持": "支援", "搜索": "搜尋",
+    "服务器": "伺服器", "粘贴到": "貼到", "粘贴": "貼上", "滑块": "滑桿", "拖动": "拖曳", "重置": "重設", "打开": "開啟", "私信": "私訊", "算法": "演算法", "计划": "計畫",
+  };
+  const HANT_CHARS = "万萬与與专專两兩个個为為丽麗么麼于於产產仅僅从從会會传傳伤傷体體余餘储儲儿兒关關内內写寫净淨准準几幾击擊则則别別务務动動劲勁华華单單厂廠参參发發变變后後员員响響国國图圖圆圓场場块塊处處备備复復够夠头頭奥奧宝寶实實宠寵对對尔爾属屬师師帜幟带帶并並库庫应應开開张張强強当當录錄总總戏戲战戰护護报報拥擁择擇损損换換据據敌敵数數断斷无無旧舊时時显顯暂暫杀殺权權条條来來杰傑松鬆样樣横橫没沒测測浏瀏涨漲温溫游遊满滿点點热熱独獨猎獵献獻玛瑪现現着著矿礦确確种種积積稳穩类類红紅约約级級纵縱线線练練组組结結给給维維编編职職联聯舰艦艺藝荐薦萨薩虑慮补補袭襲装裝见見规規视視览覽计計认認让讓训訓议議记記设設试試诗詩话話该該详詳语語说說请請读讀谁誰调調谢謝贝貝贡貢败敗质質贴貼资資车車轴軸较較输輸边邊达達过過运運还還这這进進远遠连連选選里裡钟鐘铁鐵铠鎧错錯闲閒间間队隊际際险險隐隱页頁顶頂项項顺順预預领領频頻颗顆风風马馬骑騎骤驟鸣鳴齐齊";
+  const HANT_SAME = "一三上下不中主之也了二些交人什他令以件任伊伍伐估但位低佐何作你佩例便保信修倍值假做健像先克入全公共兵其再冒凝出分划列到制刷前剩割力功加勾化千升卡危即厄原去取受口另只可史右各合同名向否命咆和品哪哮器回在地坊型城基填增士外多大天太失奎套好如妍始娜子字存它守安完官定害家容密小少就展己已希常幅平序底度建式弓弱影往征得御德心必忘忙怎怖急性恐恢恩情想意感慢戈成我或截所手才打批找技把拉拖拿持指按挑接推提搜撕支收改攻放效整料斯新方旗日早明易星是普暴曲更最有服望期木未本材析林果某查核格案植概模次歌正此步母每比求沙沿法波注洛活派消清滑灰照熊爆片物特狂狄狩率王玩理琴瑞生用由甲留略登百的盔盟目直相盾看知石破磨示祖福私科秒稀稍空第等算管箱粘精系索紫繁置美羽考者耶聊能自至致色艾芙若苦英蔽藏行表被裂要解言誓赫走起趁超越足跌跟迪述通遍遣那部都配重量金防阿降限除雄集雨需霍非面鞋音食首高魄默";
+  const hantChars = new Map();
+  for (let i = 0; i < HANT_CHARS.length; i += 2) hantChars.set(HANT_CHARS[i], HANT_CHARS[i + 1]);
+  const hantPhrases = new Map(Object.entries(HANT_PHRASES));
+  const hantLongest = Math.max(...Object.keys(HANT_PHRASES).map(k => k.length));
+  function toHant(value) {
+    const s = String(value ?? "");
+    if (!/[\u3400-\u9fff]/.test(s)) return s;
+    let out = "";
+    for (let i = 0; i < s.length;) {
+      let n = Math.min(hantLongest, s.length - i);
+      while (n > 1 && !hantPhrases.has(s.slice(i, i + n))) n--;
+      if (n > 1) { out += hantPhrases.get(s.slice(i, i + n)); i += n; }
+      else { out += hantChars.get(s[i]) || s[i]; i += 1; }
+    }
+    return out;
+  }
   const rows = {
     "Your own rally": ["Tu concentración", "Rally sendiri", "Deine Rallye", "Свой сбор", "自分の集結", "내 집결", "Seu próprio rally", "حشدك الخاص"],
     "Strongest rally": ["Concentración más fuerte", "Rally terkuat", "Stärkste Rallye", "Сильнейший сбор", "最強の集結", "가장 강한 집결", "Rally mais forte", "أقوى حشد"],
@@ -97,7 +125,10 @@
     "gem level": ["nivel de gema", "level permata", "Edelsteinstufe", "уровень самоцвета", "宝石のレベル", "보석 레벨", "nível da gema", "مستوى الحجر"],
   };
   function normalize(value) {
-    const code = String(value || "").toLowerCase().replace(/_/g, "-").split("-")[0];
+    const parts = String(value || "").toLowerCase().replace(/_/g, "-").split("-");
+    // Traditional script, or Taiwan / Hong Kong / Macau without an explicit Simplified script, reads Traditional Chinese.
+    if (parts[0] === "zh") return parts.includes("hant") || (!parts.includes("hans") && ["tw", "hk", "mo"].includes(parts[1])) ? "zh-Hant" : "zh";
+    const code = parts[0];
     return code === "in" ? "id" : supported.includes(code) ? code : null;
   }
   function detect(values) {
@@ -108,6 +139,7 @@
   function rtl(lang) { return lang === "ar"; }
   function heroName(hero, lang) {
     // The locale code "id" is Indonesian, not a hero's internal id property.
+    if (lang === "zh-Hant") return toHant(hero.zh);
     return lang === "zh" ? hero.zh : hero.en || hero.zh;
   }
   function fieldLabel(value, lang) {
@@ -162,11 +194,13 @@
   }
   function message(value, lang) {
     if (!value) return "";
+    if (lang === "zh-Hant") return toHant(message(value, "zh"));
     if (typeof value === "string") return text(value, lang);
     if (value[lang]) return value[lang];
     const meta = value._i18n;
     if (meta && messages[lang]?.[meta.key]) return format(meta.key, meta.args, lang);
     return text(value.en || value.zh || "", lang);
   }
-  return { supported, names, normalize, detect, rtl, heroName, ui: locales.ui, messages, message, text };
+  return { supported, names, normalize, detect, rtl, heroName, ui: locales.ui, messages, message, text, toHant,
+           hantTables: { phrases: HANT_PHRASES, chars: HANT_CHARS, same: HANT_SAME } };
 });

@@ -3,6 +3,7 @@ import ast
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -80,8 +81,8 @@ console.log(JSON.stringify(failures));
             engine.m("人名", "Please choose Wrong token's first skill level",
                      key="Please choose {p0}'s first skill level", args={"p0": "Wrong token"}),
         ]
-        output = self.js("console.log(JSON.stringify(Object.fromEntries(I.supported.filter(code=>!['zh','en'].includes(code)).map(code=>[code,input.map(m=>I.message(m,code))]))));", messages)
-        self.assertEqual(sorted(output), sorted(set(engine.SUPPORTED_LANGUAGES) - {"zh", "en"}))
+        output = self.js("console.log(JSON.stringify(Object.fromEntries(I.supported.filter(code=>!['zh','zh-Hant','en'].includes(code)).map(code=>[code,input.map(m=>I.message(m,code))]))));", messages)
+        self.assertEqual(sorted(output), sorted(set(engine.SUPPORTED_LANGUAGES) - {"zh", "zh-Hant", "en"}))
         for code, rows in output.items():
             with self.subTest(language=code):
                 for source, translated in zip(messages, rows):
@@ -99,12 +100,17 @@ console.log(JSON.stringify(failures));
                 self.assertIn("Wrong token", rows[4], "A hero/leader name must not be translated as a message")
         self.assertEqual(self.js("console.log(JSON.stringify(I.message(input,'zh')));", messages[0]), "保留中文")
         self.assertEqual(self.js("console.log(JSON.stringify(I.message(input,'en')));", messages[0]), messages[0]["en"])
+        # Traditional Chinese converts the Simplified text locally; names and numbers pass through unchanged.
+        self.assertEqual(self.js("console.log(JSON.stringify(input.map(m=>I.message(m,'zh-Hant'))));", messages),
+                         ["保留中文", "佐伊", "舊提示", "舊提示", "人名"])
 
     def test_browser_language_detection(self):
         result = self.js("console.log(JSON.stringify(input.map(list=>I.detect(list))));", [
             ["es-MX"], ["id-ID"], ["de-AT"], ["ru-RU"], ["zh-Hant"], ["fr-FR", "de-DE"], ["fr-FR"], ["in-ID"], [],
-            ["ja-JP"], ["ko-KR"], ["pt-BR"], ["pt-PT"], ["ar-SA"], ["ar"], ["fr-FR", "ar-EG"]])
-        self.assertEqual(result, ["es", "id", "de", "ru", "zh", "de", "en", "id", "en", "ja", "ko", "pt", "pt", "ar", "ar", "ar"])
+            ["ja-JP"], ["ko-KR"], ["pt-BR"], ["pt-PT"], ["ar-SA"], ["ar"], ["fr-FR", "ar-EG"],
+            ["zh-TW"], ["zh-HK"], ["zh_Hant_MO"], ["zh-CN"], ["zh"], ["zh-SG"], ["zh-Hans-HK"], ["fr-FR", "zh-TW"]])
+        self.assertEqual(result, ["es", "id", "de", "ru", "zh-Hant", "de", "en", "id", "en", "ja", "ko", "pt", "pt", "ar", "ar", "ar",
+                                  "zh-Hant", "zh-Hant", "zh-Hant", "zh", "zh", "zh", "zh", "zh-Hant"])
 
     def test_only_arabic_reads_right_to_left(self):
         result = self.js("console.log(JSON.stringify(I.supported.filter(code=>I.rtl(code))));", None)
@@ -117,7 +123,8 @@ console.log(JSON.stringify(failures));
     def test_indonesian_does_not_use_hero_internal_id(self):
         result = self.js("console.log(JSON.stringify(I.supported.map(code=>I.heroName(input,code))));",
                          {"id": "zoe", "zh": "佐伊", "en": "Zoe"})
-        self.assertEqual(result, ["佐伊"] + ["Zoe"] * (len(engine.SUPPORTED_LANGUAGES) - 1))
+        self.assertEqual(result, ["佐伊" if code in ("zh", "zh-Hant") else "Zoe" for code in engine.SUPPORTED_LANGUAGES])
+        self.assertEqual(self.js("console.log(JSON.stringify(I.heroName(input,'zh-Hant')));", {"id": "hilde", "zh": "希尔德", "en": "Hilde"}), "希爾德")
 
     def test_request_languages_and_meta(self):
         raw = {"player": {"name": "Language test"}, "inventory": {"inf": 10000},
@@ -127,7 +134,52 @@ console.log(JSON.stringify(failures));
             self.assertEqual(engine.parse_input(dict(raw, lang=code), a, h)["lang"], code)
         self.assertEqual(engine.language("de-DE"), "de")
         self.assertEqual(engine.language("unsupported"), "zh")
+        for value, code in (("zh-TW", "zh-Hant"), ("zh_HK", "zh-Hant"), ("zh-Hant-MO", "zh-Hant"), ("zh-Hant", "zh-Hant"),
+                            ("zh-CN", "zh"), ("zh-Hans-HK", "zh"), ("zh", "zh"), (None, "zh")):
+            self.assertEqual(engine.language(value), code, value)
         self.assertEqual(server.meta()["languages"], list(engine.SUPPORTED_LANGUAGES))
+
+    def test_traditional_chinese_text(self):
+        """zh-Hant converts the Simplified page and server text; every Chinese character in that text must be reviewed."""
+        han = re.compile(r"[\u3400-\u9fff]")
+        texts = self.js("""
+const fs=require('fs'), vm=require('vm');
+const src=fs.readFileSync('./static/app.js','utf8');
+const raw=src.slice(src.indexOf('const T = ')+10,src.indexOf('\\n\\n  const I18N'));
+console.log(JSON.stringify(Object.values(vm.runInNewContext('('+raw.replace(/;\\s*$/,'')+')').zh)));
+""") + ["语言"]  # app.js sets T.zh.language at startup.
+        for file in ("engine.py", "server.py"):
+            texts += [n.value for n in ast.walk(ast.parse((ROOT / file).read_text(encoding="utf-8")))
+                      if isinstance(n, ast.Constant) and isinstance(n.value, str) and han.search(n.value)]
+
+        def strings(o):
+            if isinstance(o, str):
+                yield o
+            for v in (o.values() if isinstance(o, dict) else o if isinstance(o, list) else ()):
+                yield from strings(v)
+        for file in ("alliance.json", "heroes.json"):
+            texts += [s for s in strings(json.loads((ROOT / file).read_text(encoding="utf-8"))) if han.search(s)]
+        self.assertGreater(len(texts), 400)
+        tables = self.js("console.log(JSON.stringify(I.hantTables));")
+        chars, same = tables["chars"], tables["same"]
+        simplified = set(chars[0::2])
+        self.assertEqual(len(chars) % 2, 0)
+        self.assertEqual(len(simplified), len(chars) // 2, "a Simplified character is listed twice")
+        self.assertFalse(simplified & set(same), "a character is both converted and unchanged")
+        unreviewed = sorted({c for s in texts for c in s if han.match(c)} - simplified - set(same))
+        self.assertEqual(unreviewed, [], "review these characters, then add them to HANT_CHARS or HANT_SAME in static/i18n.js")
+        converted = self.js("console.log(JSON.stringify(input.map(s=>I.toHant(s))));", texts)
+        for source, out in zip(texts, converted):
+            self.assertEqual(re.findall(r"\{[^}]*\}", source), re.findall(r"\{[^}]*\}", out), source)
+            self.assertFalse(simplified & set(out), f"Simplified character left in: {out}")
+        samples = {
+            "出征容量": "出征容量", "复制方案": "複製方案", "恢复原方案": "恢復原方案", "游戏里显示": "遊戲裡顯示",
+            "数据格式不对，请刷新页面再试。": "資料格式不對，請重新整理頁面再試。", "以游戏里显示的为准": "以遊戲裡顯示的為準",
+            "苦修：攻击 +15%、防御 +10%（满级）": "苦修：攻擊 +15%、防禦 +10%（滿級）", "不可预测：40% 概率伤害 +50%": "不可預測：40% 機率傷害 +50%",
+            "批量设置首技能": "批次設定首技能", "请直接联系管理员。": "請直接聯絡管理員。", "其余自动": "其餘自動", "希尔德": "希爾德",
+            "马林": "馬林", "杰贝尔": "傑貝爾", "X1 · Lv5 · 86,000": "X1 · Lv5 · 86,000",
+        }
+        self.assertEqual(self.js("console.log(JSON.stringify(Object.keys(input).map(s=>I.toHant(s))));", samples), list(samples.values()))
 
     def test_feedback_keeps_language(self):
         old_data, old_path = server.DATA, server.DB_PATH

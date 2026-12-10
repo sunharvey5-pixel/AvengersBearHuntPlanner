@@ -753,7 +753,7 @@ details.fb .grid { margin-bottom: 12px; }
 /* Longer translations need their own row instead of squeezing the damage readout. */
 @media (max-width: 600px) {
   .tabs { width: 100%; }
-  html:not([lang="zh"]) .member .tnum { display: none; }
+  html:not(:lang(zh)) .member .tnum { display: none; }
   .member .tab { flex: 1; justify-content: center; text-align: center; padding: 8px 6px; }
   .member .tab > span:last-child { overflow-wrap: normal; }
   .readout { display: block; }
@@ -788,6 +788,7 @@ details.fb .grid { margin-bottom: 12px; }
 
 /* ---------- Japanese, Korean and Arabic: native font stacks; Arabic reads right to left.
    Charts and sliders stay left to right, so a slider moves the same way as the chart's x axis. */
+html:lang(zh-Hant) body { font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", "Segoe UI", Roboto, sans-serif; }
 html:lang(ja) body { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", Meiryo, "Segoe UI", Roboto, sans-serif; }
 html:lang(ko) body { font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", Roboto, sans-serif; }
 html:lang(ar) body { font-family: -apple-system, BlinkMacSystemFont, "Geeza Pro", "Segoe UI", Tahoma, Roboto, sans-serif; }

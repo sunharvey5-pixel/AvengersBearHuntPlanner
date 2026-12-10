@@ -241,6 +241,8 @@
   Object.assign(T, I18N.ui);
   T.zh.language = "语言";
   T.en.language = "Language";
+  // Traditional Chinese follows the Simplified text; i18n.js converts it locally (characters plus Taiwan wording).
+  T["zh-Hant"] = Object.fromEntries(Object.entries(T.zh).map(([k, v]) => [k, I18N.toHant(v)]));
   let lang = I18N.detect(navigator.languages || [navigator.language]);
   let meta = null;
   // Profile state, held in memory only.
@@ -284,7 +286,7 @@
   const $ = (s) => document.querySelector(s);
   const byId = (id) => document.getElementById(id);
   // Arabic keeps the digits 0-9 so numbers read the same as the ones typed into the game.
-  const numberLocale = () => ({ zh: "zh-CN", en: "en-US", es: "es-ES", id: "id-ID", de: "de-DE", ru: "ru-RU",
+  const numberLocale = () => ({ zh: "zh-CN", "zh-Hant": "zh-TW", en: "en-US", es: "es-ES", id: "id-ID", de: "de-DE", ru: "ru-RU",
     ja: "ja-JP", ko: "ko-KR", pt: "pt-BR", ar: "ar-u-nu-latn" }[lang]);
   const fmt = (n) => Math.round(Number(n || 0)).toLocaleString(numberLocale());
   const digits = (v) => NI.integer(v) ?? String(v ?? "").normalize("NFKC").trim();
@@ -296,7 +298,7 @@
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   // Right-to-left pages keep signed numbers, arrows and percentages left to right inside an isolate.
   const iso = (s) => (I18N.rtl(lang) ? "⁦" + s + "⁩" : s);
-  const fullWidth = () => lang === "zh" || lang === "ja";  // Full-width brackets, colon and list comma.
+  const fullWidth = () => lang === "zh" || lang === "zh-Hant" || lang === "ja";  // Full-width brackets, colon and list comma.
   const gap = () => (fullWidth() ? "" : " ");  // Space between two sentences; none after a full-width 。
   const sgn = (n, f) => iso(n > 0 ? "+" + f(n) : n < 0 ? "−" + f(-n) : "±0");
   const paren = (s) => (fullWidth() ? "（" + s + "）" : " (" + s + ")");
@@ -1345,7 +1347,7 @@
     if ("join_cap" in res) lines.push(t("r_cap", { cap: capText(res.join_cap) }));
     if (hypoSv) {
       const ch = sliderChanges(hypoSv);
-      if (ch.length) lines.push(t("copy_changes", { list: ch.join(lang === "zh" ? "；" : lang === "ja" ? "、" : lang === "ar" ? "؛ " : "; ") }));
+      if (ch.length) lines.push(t("copy_changes", { list: ch.join(lang === "zh" || lang === "zh-Hant" ? "；" : lang === "ja" ? "、" : lang === "ar" ? "؛ " : "; ") }));
     }
     const damage = marchDamage(res);
     for (const [i, x] of res.marches.entries()) {
@@ -1783,7 +1785,7 @@
     if (text !== undefined) e.textContent = text;
     return e;
   }
-  const compact = (v) => (v === 0 ? "0" : fullWidth() ? Math.round(v / 1000) / 10 + "万"
+  const compact = (v) => (v === 0 ? "0" : fullWidth() ? Math.round(v / 1000) / 10 + (lang === "zh-Hant" ? "萬" : "万")
     : lang === "ko" ? Math.round(v / 1000) / 10 + "만" : Math.round(v / 1000) + "K");
   const signed = (g) => iso(Math.abs(g) < 0.05 ? "±0" : (g > 0 ? "+" : "−") + Math.abs(g).toFixed(1));
   const stepFor = (span, most, steps) => steps.find((x) => span / x <= most) || steps[steps.length - 1];
