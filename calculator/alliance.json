@@ -5,8 +5,9 @@
     "tiers: joining rally tiers assigned in order; per_member controls marches per member in a tier. An optional tier allows members to opt out.",
     "weight / range: relative whole-rally weight (regular rally = 1) and conservative/optimistic range. These V7.3 model assumptions are not an official formula; recalibrate from battle reports.",
     "leaders: rally leader names shown in dispatch guidance. Blank since 2026-12-10 so one page serves both bear traps: the plan labels the top and second rallies with a generic description instead (app.js note_top / note_second).",
-    "joining_leads lists heroes the alliance accepts in the first slot of a joining march. When none is available, send troops with all three hero slots empty.",
-    "lead_order: first-skill class tie-breaker for joining leaders at the same level. V7.3 ranks attack before lethality for a separate multiplier; move lethality first if the strongest rally already has many attack skills. Other classes are damage-taken, chance-damage, and damage-over-time."
+    "joining_leads lists heroes the alliance accepts in the first slot of a joining march (Marlin and Hilde added 2026-12-10). When none is available, send troops with all three hero slots empty. An Auto own rally keeps a lead hero whose verified exclusive gear has a rally skill (Marlin); other lead heroes go to joining marches first.",
+    "lead_order: first-skill class tie-breaker for joining leaders at the same level. V7.3 ranks attack before lethality for a separate multiplier; move lethality first if the strongest rally already has many attack skills. Other classes are damage-taken, chance-damage, and damage-over-time.",
+    "lead_strength: average first-skill bonus per level (%) of joining leads weaker than the original four (about 5%/level, +25% at Lv5; unlisted heroes count as 5). At the same level a stronger lead takes the stronger rally before lead_order applies. Marlin: 40% chance of +50% damage, about +20% on average; Hilde: +3% attack per level, +15% at Lv5 (checked in game 2026-11-29)."
   ],
   "alliance": "AVG",
   "server": 2355,
@@ -17,8 +18,9 @@
   "default_hero_capacity": 13470,
   "max_marches": 8,
   "round_to": 100,
-  "joining_leads": ["amane", "chenko", "yeonwoo", "amadeus"],
+  "joining_leads": ["amane", "chenko", "yeonwoo", "amadeus", "marlin", "hilde"],
   "lead_order": ["attack", "lethality", "dmg_taken", "chance_dmg", "dot"],
+  "lead_strength": {"marlin": 4, "hilde": 3},
   "self": {"zh": "自己开车", "en": "Your own rally", "weight": 1.4, "range": [1.0, 2.2]},
   "stats_reference": {
     "_description": [

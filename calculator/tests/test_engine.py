@@ -55,7 +55,7 @@ def check_rules(tc, raw, res, alliance=ALLIANCE):
             else:
                 tc.assertLessEqual(x["limit"], inp["join_cap"])
             if ids:
-                tc.assertIn(ids[0], {"amane", "chenko", "yeonwoo", "amadeus"}, x["name"])
+                tc.assertIn(ids[0], set(alliance["joining_leads"]), x["name"])   # TestJoiningLeads pins the list itself.
                 tc.assertTrue(x["heroes"][0]["lead"])
         cap = inp["base"] + sum(inp["owned"][h]["cap"] for h in ids)
         tc.assertEqual(x["capacity"], cap)
@@ -110,11 +110,14 @@ class TestMyAccount(unittest.TestCase):
         self.assertEqual(ms[1]["heroes"][0]["id"], "amane")      # Lv5 attack precedes lethality under lead_order.
         self.assertEqual({ms[2]["heroes"][0]["id"], ms[3]["heroes"][0]["id"]}, {"chenko", "yeonwoo"})
         self.assertEqual(ms[4]["heroes"][0]["id"], "amadeus")
-        for march in ms[5:]:
-            self.assertEqual(march["heroes"], [])
-            self.assertEqual(march["capacity"], self.inp["base"])
-            self.assertLess(march["total"], self.inp["base"])  # No joining minimum: troop-only marches are not filled to 86,000.
-        self.assertTrue(any("X5、X6" in note["zh"] and "只派士兵" in note["zh"] for note in self.res["notes"]))
+        self.assertEqual(ms[5]["heroes"][0]["id"], "hilde")       # Lead since 2026-12-10; Lv1, so the last lead.
+        march = ms[6]                                             # Marlin stays in the own rally, so no lead is left for X6.
+        self.assertEqual(march["heroes"], [])
+        self.assertEqual(march["capacity"], self.inp["base"])
+        self.assertLess(march["total"], self.inp["base"])  # No joining minimum: troop-only marches are not filled to 86,000.
+        note = next(n["zh"] for n in self.res["notes"] if "只派士兵" in n["zh"])
+        self.assertIn("X6", note)
+        self.assertNotIn("X5", note)
 
     def test_numbers(self):
         """V8 rules: the own rally is limited only by march capacity; joining marches carry at most join_cap; no minimum."""
@@ -339,7 +342,7 @@ class TestCases(unittest.TestCase):
 
     def test_offensive_heroes_outside_the_alliance_list(self):
         # A recalled level or ownership of an offensive hero cannot unlock a lead slot.
-        raw = profile(self_rally=False, heroes={"petra": {"s1": 5}, "jaeger": {"s1": 5}, "zoe": {}, "marlin": {}})
+        raw = profile(self_rally=False, heroes={"petra": {"s1": 5}, "jaeger": {"s1": 5}, "zoe": {}})
         res, inp = engine.compute(raw)
         self.assertEqual(inp["owned"]["petra"]["s1"], 5)
         for march in res["marches"]:
@@ -355,12 +358,12 @@ class TestCases(unittest.TestCase):
         self.assertEqual(res["marches"][1]["heroes"], [])
 
     def test_blue_and_unlisted_heroes_never_lead(self):
-        # Hilde's first skill raises attack (checked in-game 2026-11-29), but only the alliance list may lead.
-        raw = profile(heroes={"seth": {}, "forrest": {}, "edwin": {}, "olive": {}, "hilde": {"s1": 1}, "fahd": {}},
+        # Petra's first skill is offensive, but only the alliance list may lead (Hilde joined that list on 2026-12-10).
+        raw = profile(heroes={"seth": {}, "forrest": {}, "edwin": {}, "olive": {}, "petra": {"s1": 1}, "fahd": {}},
                       self_rally=False)
         res, inp = engine.compute(raw)
         check_rules(self, raw, res)
-        self.assertEqual(inp["owned"]["hilde"]["s1"], 1)
+        self.assertEqual(inp["owned"]["petra"]["s1"], 1)
         self.assertTrue(all(not x["heroes"] for x in res["marches"]))
         text = " ".join(n["zh"] for n in res["notes"])
         self.assertIn("没有可用的联盟指定首位", text)
@@ -932,6 +935,95 @@ class TestHealthGear(unittest.TestCase):
         for bad in ([{"rarity": "epic", "plus": 9999}, None], [{"rarity": "mythic"}, None], [{"rarity": "epic"}], {"rarity": "epic"}):
             with self.subTest(bad=bad), self.assertRaises(engine.InputError):
                 engine.parse_stats({"gear_hp": {"cav": bad}}, TABLES)
+
+class TestJoiningLeads(unittest.TestCase):
+    """2026-12-10: the alliance also accepts Marlin and Hilde as joining leads; the objective (expected damage) is unchanged.
+    An Auto own rally keeps Marlin, whose exclusive gear's rally skill counts only there; other leads go to joining marches,
+    so the two new leads can only add capacity to joining marches and never lower expected damage."""
+    SIX = {"amane", "chenko", "yeonwoo", "amadeus", "marlin", "hilde"}
+    OLD = dict(ALLIANCE, joining_leads=["amane", "chenko", "yeonwoo", "amadeus"])
+
+    @staticmethod
+    def auto(**kw):
+        raw = sample_profile()
+        raw["x0"] = {"inf": "auto", "cav": "auto", "arc": "auto"}
+        raw.update(kw)
+        return raw
+
+    @staticmethod
+    def ev(res, ref):
+        sim = ref["sim"]
+        terms = allocator.expected_terms([tuple(k) for k in sim["models"]], [tuple(x) for x in sim["scen"]],
+                                         [dict(zip(T, row)) for row in sim["S"]])
+        return allocator.expected_value([dict(x["troops"]) for x in res["marches"]], terms)
+
+    def test_alliance_list(self):
+        self.assertEqual(set(ALLIANCE["joining_leads"]), self.SIX)
+        self.assertEqual({h["id"] for h in HEROES if engine.can_lead(h, ALLIANCE)}, self.SIX)
+        for hid in ("petra", "jaeger", "saul", "zoe"):
+            self.assertFalse(engine.can_lead(BY_ID[hid], ALLIANCE), hid)
+
+    def test_auto_own_rally_keeps_marlin_and_hilde_leads(self):
+        for cap in (79000, None):
+            with self.subTest(cap=cap):
+                raw = self.auto(join_cap=cap)
+                res, inp = engine.compute(raw)
+                check_rules(self, raw, res)
+                ms = res["marches"]
+                self.assertIn("marlin", [h["id"] for h in ms[0]["heroes"]])
+                self.assertIn("hilde", [x["heroes"][0]["id"] for x in ms[1:] if x["heroes"]])
+                old, _ = engine.compute(raw, alliance=self.OLD)
+                self.assertEqual(ms[0]["heroes"], old["marches"][0]["heroes"])   # The own rally is untouched.
+                self.assertGreaterEqual(self.ev(res, res), self.ev(old, res) * (1 - 1e-12))
+                if cap is None:   # Without a cap Hilde's march fills all three slots and carries more than a troop-only one.
+                    hx = next(x for x in ms[1:] if x["heroes"] and x["heroes"][0]["id"] == "hilde")
+                    self.assertEqual(len(hx["heroes"]), 3)
+                    self.assertGreater(hx["capacity"], inp["base"])
+
+    def test_marlin_leads_when_the_own_rally_does_not_use_him(self):
+        raw = self.auto(self_rally=False)   # No own rally: Marlin (Lv5) leads like any other lead.
+        res, _ = engine.compute(raw)
+        check_rules(self, raw, res)
+        leads = [x["heroes"][0]["id"] for x in res["marches"] if x["heroes"]]
+        self.assertIn("marlin", leads)
+        self.assertIn("hilde", leads)
+        raw = self.auto(x0={"inf": "auto", "cav": "auto", "arc": "saul"})   # Another own-rally archer chosen by hand.
+        res, _ = engine.compute(raw)
+        check_rules(self, raw, res)
+        self.assertEqual([h["id"] for h in res["marches"][0]["heroes"] if h["type"] == "arc"], ["saul"])
+        self.assertIn("marlin", [x["heroes"][0]["id"] for x in res["marches"][1:] if x["heroes"]])
+
+    def test_equal_levels_put_the_original_four_first(self):
+        """At the same level the original four (+25% at Lv5) lead stronger rallies than Marlin (about +20%) and Hilde (+15%)."""
+        heroes = {h: {"s1": 5} for h in ("amane", "chenko", "yeonwoo", "amadeus", "marlin", "hilde")}
+        raw = profile(self_rally=False, marches=6, heroes=heroes)
+        res, _ = engine.compute(raw)
+        check_rules(self, raw, res)
+        leads = [x["heroes"][0]["id"] for x in res["marches"]]
+        self.assertEqual(leads[0], "amane")   # Attack before lethality among the original four (lead_order).
+        self.assertEqual(set(leads[:4]), {"amane", "chenko", "yeonwoo", "amadeus"})
+        self.assertEqual(leads[4:], ["marlin", "hilde"])
+        heroes["amane"] = {"s1": 4}           # A higher level still comes first: Lv5 Hilde leads before Lv4 Amane.
+        leads = [x["heroes"][0]["id"] for x in engine.compute(profile(self_rally=False, marches=6, heroes=heroes))[0]["marches"]]
+        self.assertLess(leads.index("hilde"), leads.index("amane"))
+
+    def test_new_leads_need_a_first_skill_level(self):
+        with self.assertRaises(engine.InputError) as cm:
+            engine.compute(profile(heroes={"hilde": {}}))
+        self.assertIn("希尔德", cm.exception.args[0]["zh"])
+
+    def test_members_without_the_new_heroes_are_unchanged(self):
+        raw = self.auto()
+        for hid in ("marlin", "hilde"):
+            raw["heroes"].pop(hid)
+        for cap in (79000, None):
+            with self.subTest(cap=cap):
+                r = dict(raw, join_cap=cap)
+                new, _ = engine.compute(r)
+                old, _ = engine.compute(r, alliance=self.OLD)
+                self.assertEqual([(x["heroes"], x["troops"]) for x in new["marches"]],
+                                 [(x["heroes"], x["troops"]) for x in old["marches"]])
+
 
 if __name__ == "__main__":
     unittest.main()

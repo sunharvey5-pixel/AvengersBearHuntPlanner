@@ -10,7 +10,7 @@
   "heroes": {
     "zoe": {"cap": 13470, "s1": 5}, "helga": {"cap": 13470}, "amadeus": {"cap": 13470, "s1": 4},
     "howard": {"cap": 13470}, "forrest": {"cap": 13470}, "seth": {"cap": 13470},
-    "jabel": {"cap": 13470}, "hilde": {"cap": 13470}, "petra": {"cap": 13470, "s1": 4},
+    "jabel": {"cap": 13470}, "hilde": {"cap": 13470, "s1": 1}, "petra": {"cap": 13470, "s1": 4},
     "chenko": {"cap": 13470, "s1": 5}, "fahd": {"cap": 13470}, "gordon": {"cap": 13470}, "edwin": {"cap": 13470},
     "marlin": {"cap": 13470, "s1": 5}, "saul": {"cap": 13470}, "jaeger": {"cap": 13190, "s1": 1},
     "amane": {"cap": 13470, "s1": 5}, "yeonwoo": {"cap": 13470, "s1": 5}, "quinn": {"cap": 13470},

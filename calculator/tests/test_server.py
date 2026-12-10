@@ -102,7 +102,7 @@ class TestServer(unittest.TestCase):
     def test_flow(self):
         st, meta = self.call("/api/meta")
         self.assertEqual(st, 200)
-        allowed = {"amane", "chenko", "yeonwoo", "amadeus"}
+        allowed = {"amane", "chenko", "yeonwoo", "amadeus", "marlin", "hilde"}   # Marlin and Hilde since 2026-12-10.
         self.assertEqual({h["id"] for h in meta["heroes"] if h["can_lead"]}, allowed)
         self.assertIn("stats", meta)
         self.assertEqual(meta["version"], server.VERSION)
@@ -120,8 +120,9 @@ class TestServer(unittest.TestCase):
         self.assertTrue(d2["result"]["fast"])
         for result in (d["result"], d2["result"]):
             joins = [x for x in result["marches"] if x["role"] != "self"]
-            self.assertEqual({x["heroes"][0]["id"] for x in joins if x["heroes"]}, allowed)
-            self.assertEqual([x["name"] for x in joins if not x["heroes"]], ["X5", "X6"])
+            # The sample's own rally uses Marlin, so the other five leads head joining marches and only X6 goes without heroes.
+            self.assertEqual({x["heroes"][0]["id"] for x in joins if x["heroes"]}, allowed - {"marlin"})
+            self.assertEqual([x["name"] for x in joins if not x["heroes"]], ["X6"])
         self.assertEqual((self.count("submissions"), self.count("marches")), (1, 7), "试算不能存进数据库")
 
         st, bad = self.call("/api/whatif", dict(w, stats={"gems": {"inf": [1]}}))

@@ -376,12 +376,16 @@ def assign_heroes(inp, roles, alliance, heroes):
     team = [[] for _ in roles]
     joins = [i for i, r in enumerate(roles) if r["role"] != "self"]
 
-    def lead_key(h):  # Higher levels first; break ties using the alliance's skill-class order.
-        return (-owned[h]["s1"], rank.get(by_id[h]["s1"]["cls"], 99), order[h])
+    strength = alliance.get("lead_strength") or {}
+
+    def lead_key(h):  # Higher levels first; at the same level the larger bonus per level, then the alliance's skill-class order.
+        return (-owned[h]["s1"], -strength.get(h, 5), rank.get(by_id[h]["s1"]["cls"], 99), order[h])
 
     leads = sorted((h for h in owned if can_lead(by_id[h], alliance)), key=lead_key)
 
-    # Honor manual own-rally choices; Auto uses x0 priority without taking required joining leaders.
+    # Honor manual own-rally choices; Auto uses x0 priority without taking required joining leaders, except a hero whose
+    # verified exclusive gear has a rally skill (Marlin): that skill counts only in the own rally, and as a joining lead
+    # under a cap at or below base capacity the hero adds no troops, so moving it out could only lose damage.
     for i, r in enumerate(roles):
         if r["role"] != "self":
             continue
@@ -397,7 +401,7 @@ def assign_heroes(inp, roles, alliance, heroes):
                            key=lambda h: (by_id[h].get("x0", 99), order[h]))
             for h in cands:
                 spare = len([x for x in leads if x not in used and x != h]) >= len(joins)
-                if h not in leads or spare:
+                if h not in leads or spare or (by_id[h].get("exclusive") or {}).get("rally"):
                     team[i].append(h)
                     used.add(h)
                     break
