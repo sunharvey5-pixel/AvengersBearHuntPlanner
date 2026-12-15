@@ -140,9 +140,10 @@
             <div class="grid two">
               <div class="fld" data-f="join_cap">
                 <label for="join_cap"><span data-i18n="join_cap">Joining march cap</span><span class="newtag" data-i18n="new_tag">New</span></label>
-                <input id="join_cap" inputmode="numeric" autocomplete="off" aria-describedby="joinCapHint">
+                <input id="join_cap" inputmode="numeric" autocomplete="off" aria-describedby="joinCapWarn joinCapHint">
               </div>
             </div>
+            <p class="callout warn capwarn" id="joinCapWarn" role="status" aria-live="polite" hidden></p>
             <p class="capnote" id="joinCapHint"></p>
           </div>
           <div class="checks">
@@ -160,7 +161,12 @@
             <button type="button" class="btn small" id="noHeroes" data-i18n="no_heroes_btn">Clear all</button>
           </div>
         </div>
+        <div class="callout warn ownonly" role="note">
+          <strong class="ownonly-title" data-i18n="own_only_title">Only select heroes you actually own</strong>
+          <span data-i18n="own_only_body">Every hero starts selected: tap to remove each one you don't have. A hero you don't own makes the planner count march capacity and leads you can't use, so its troop numbers won't fit in the game.</span>
+        </div>
         <p class="herocount" id="heroCount" aria-live="polite"></p>
+        <p class="callout warn herofew" id="heroFew" role="status" aria-live="polite" hidden></p>
         <div class="bulk-skills">
           <label for="bulkS1" data-i18n="bulk_s1">Set first skills together</label>
           <select id="bulkS1"></select>

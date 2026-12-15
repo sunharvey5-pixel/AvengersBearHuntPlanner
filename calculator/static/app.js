@@ -42,10 +42,15 @@
       join_cap_hint: "怎么填：按联盟对这场打熊的规定，默认 {cap}。不限人数就把这一格清空，参加的每队只受出征容量限制（带的英雄越多越大）；上限不一样就改成那个数，例如 {ex}，也可以写 100k。这一格只管参加别人集结的队伍，自己开的车不受影响。",
       s_heroes: "我的英雄", all_heroes: "全选", no_heroes_btn: "全不选",
       join_lead_hint: "参加别人的集结，只有{names}可放首位。没有可用首位时，只派士兵。",
+      own_only_title: "只勾你自己有的英雄",
+      own_only_body: "页面默认全选，请把你没有的英雄一个个点掉。勾了没有的英雄，计算器会把它的容量和首位都算进去，算出来的兵数在游戏里放不进去。",
       heroes_hint: "默认全选，点卡片取消你没有的英雄。能当首位的英雄要选首技能等级：英雄 → 技能 → 远征技能第一个。",
+      hero_few: "你只选了 {n} 名英雄。英雄会增加出征容量，也决定谁能当首位，漏选会让计划少带兵。确认没漏掉你有的英雄？",
       hc_sel: "已选 {n} / {total} 名", hc_need: "还有 {n} 名没选首技能等级", hc_done: "首技能等级都选好了",
       x0_reset: "{hero}取消了，自开队{type}英雄改回「自动」。",
       tag_lead: "可当首位", tag_unverified: "技能未核实", s1_pick: "首技能等级", s1_short: "选等级", s1_opt: "Lv{n}",
+      cap_warn_over: "{cap} 比你一队最多能带的兵（约 {most}：不带英雄的容量加 3 名英雄）还多，这样填等于不限。这一格是参加别人集结时每队最多派多少兵，不是集结总容量；不确定就填联盟规定的 {def}。",
+      cap_warn_high: "{cap} 比联盟默认的 {def} 高不少。只有联盟这次真的放宽了上限才这样填，否则请改回 {def}。",
       cap_hint: "每名英雄按 80 级 +{cap} 容量计算；没满级的英雄实际略少，以游戏里显示的为准。",
       adv_title: "自开队与属性", adv_note: "选填，未填项目按管理员配置估算", adv_filled: "已填 {n} 项",
       adv_noself: "选填 · 没自己开车，只用狩猎本能",
@@ -155,10 +160,15 @@
       join_cap_hint: "How to fill it: use your alliance's rule for this bear hunt (default {cap}). No cap? Clear this box: each joining march is then limited only by its march capacity (more heroes, more room). A different cap? Enter it, e.g. {ex} or 100k. This only applies to marches joining someone else's rally; your own rally isn't affected.",
       s_heroes: "My heroes", all_heroes: "Select all", no_heroes_btn: "Clear all",
       join_lead_hint: "Only {names} may lead a march joining another rally. If none is available, send troops only.",
+      own_only_title: "Only select heroes you actually own",
+      own_only_body: "Every hero starts selected: tap to remove each one you don't have. A hero you don't own makes the planner count march capacity and leads you can't use, so its troop numbers won't fit in the game.",
       heroes_hint: "All heroes start selected; tap a card to remove a hero you don't have. Heroes that can lead also need their first skill level: Hero → Skills → first expedition skill.",
+      hero_few: "Only {n} heroes selected. Heroes add march capacity and decide who can lead, so missing ones make the plan send fewer troops. Sure you didn't miss any you own?",
       hc_sel: "{n} / {total} selected", hc_need: "{n} still need a first skill level", hc_done: "All first skill levels set",
       x0_reset: "{hero} was removed, so your rally's {type} hero is back to “Auto”.",
       tag_lead: "Can lead", tag_unverified: "Skill unverified", s1_pick: "1st skill level", s1_short: "Level", s1_opt: "Lv{n}",
+      cap_warn_over: "{cap} is more than one march can carry (about {most}: capacity without heroes plus 3 heroes), so it works the same as no cap. This box is the most troops per march when joining someone else's rally, not the rally's total capacity. Not sure? Use the alliance's {def}.",
+      cap_warn_high: "{cap} is well above the alliance default of {def}. Keep it only if your alliance really raised the cap this time; otherwise change it back to {def}.",
       cap_hint: "Each hero is counted at level 80 (+{cap} capacity). Lower-level heroes add a little less; go by what the game shows.",
       adv_title: "Your rally & stats", adv_note: "Optional; blanks use the admin's values", adv_filled: "{n} filled",
       adv_noself: "Optional · no own rally, only Hunting Instinct counts",
@@ -342,6 +352,28 @@
     p.textContent = "";
     p.append(pre, el("strong", { text: shown }), post || "");
     $("#joinCapHint").textContent = t("join_cap_hint", { cap: capText(meta.join_cap), ex: fmt(100000) });
+    renderCapWarn();
+  }
+  // Soft check, never blocking: a cap at or above what one march can carry works like no cap (often the rally's total
+  // capacity typed by mistake), and a cap far above the alliance default is worth a second look. The default never warns.
+  const CAP_WARN_RATIO = 1.3;
+  const HERO_FEW = 8;   // Fewer selected heroes than this shows a soft "did you miss any?" check.
+  function capWarning(cap) {
+    cap = Number(cap);
+    if (!meta || !(cap > 0) || (meta.join_cap && cap <= meta.join_cap)) return "";
+    const base = Number(digits($("#base").value)) || 0;
+    const most = base ? base + Math.min(3, Object.keys(owned).length) * meta.default_hero_capacity : 0;
+    const def = capText(meta.join_cap);
+    if (most && cap >= most) return t("cap_warn_over", { cap: fmt(cap), most: fmt(most), def });
+    if (meta.join_cap && cap > meta.join_cap * CAP_WARN_RATIO) return t("cap_warn_high", { cap: fmt(cap), def });
+    return "";
+  }
+  function renderCapWarn() {
+    if (!meta) return;
+    const d = capDigits($("#join_cap").value.trim());
+    const box = $("#joinCapWarn"), msg = /^\d+$/.test(d) ? capWarning(d) : "";
+    box.textContent = msg;
+    box.hidden = !msg;
   }
   function goCap() {
     const box = byId("capField");
@@ -603,6 +635,7 @@
   // Deselecting a hero updates own-rally choices, capacities, and first-skill validation.
   function afterHeroChange() {
     x0Msg = null;
+    renderCapWarn();
     for (const ty of TYPES) {
       const v = x0[ty];
       if (v !== "auto" && v !== "none" && !owned[v]) {
@@ -631,6 +664,9 @@
     box.textContent = "";
     box.append(el("span", { class: "hc-main", text: parts[0] }));
     if (parts[1]) box.append(el("span", { class: "hc-sep", "aria-hidden": "true", text: " · " }), el("span", { class: need ? "hc-need" : "hc-done", text: parts[1] }));
+    const few = $("#heroFew");   // Most members own 17+ heroes; very few selected usually means some were missed.
+    few.textContent = mine.length < HERO_FEW ? t("hero_few", { n: mine.length }) : "";
+    few.hidden = mine.length >= HERO_FEW;
     if (x0Msg) box.append(el("span", { class: "hc-x0", text: " " + t("x0_reset", { hero: hname(x0Msg.hero), type: t(x0Msg.type) }) }));
     for (const ty of TYPES) {
       const c = byId("hgc-" + ty);
@@ -1206,6 +1242,9 @@
     else if (saveInfo && saveInfo.pinSet) head.append(el("p", { class: "saveline", text: t("saved_pin") }));
     head.append(el("p", { class: "callout", id: "planDirty", hidden: !dirty },
       t("plan_dirty") + " ", el("button", { type: "button", class: "linkbtn", text: t("plan_dirty_go"), onclick: () => setTab("form", true) })));
+    const capMsg = res.join_cap ? capWarning(res.join_cap) : "";
+    if (capMsg) head.append(el("p", { class: "callout warn" }, capMsg + " ",
+      el("button", { type: "button", class: "linkbtn", text: t("cap_go"), onclick: () => { setTab("form", true); goCap(); } })));
     const warns = res.notes.filter((n) => n.level === "warn");
     if (warns.length) {
       head.append(el("p", { class: "warnjump" }, el("button", { type: "button", class: "linkbtn", text: t("warn_jump", { n: warns.length }), onclick: () => {
@@ -2194,6 +2233,7 @@
     updateBulkState();
     renderErrSum();
     $("#troopsRecalled").hidden = false;
+    renderCapWarn();
     markDirty();
   }
 
@@ -2216,6 +2256,7 @@
     ["#inv_inf", "#inv_cav", "#inv_arc", "#base"].forEach((s) => prettify($(s)));
     prettify($("#join_cap"), capDigits);
     $("#join_cap").addEventListener("input", renderCapInfo);
+    $("#base").addEventListener("input", renderCapWarn);
     $("#capBannerGo").addEventListener("click", goCap);
     $("#allHeroes").addEventListener("click", () => setAll(true));
     $("#noHeroes").addEventListener("click", () => setAll(false));
