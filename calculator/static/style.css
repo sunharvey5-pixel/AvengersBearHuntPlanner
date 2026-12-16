@@ -881,6 +881,8 @@ td.ident { white-space: normal; min-width: 150px; }
 .damage-scale label { display: grid; gap: .3rem; }
 .mtable th.dmg-col { white-space: normal; overflow-wrap: anywhere; }
 .contact { margin-block-end: .75rem; }
+.srclink { margin: 14px 0 0; overflow-wrap: anywhere; }
+.srclink a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 @media (max-width: 680px) {
   .mtable td.num .nv { font-size: clamp(.76rem, 3.4vw, 1rem); }
 }
