@@ -839,6 +839,7 @@ def meta():
         "languages": list(engine.SUPPORTED_LANGUAGES),
         "join_cap": a["join_cap"], "join_min": a.get("join_min", 0), "max_marches": a.get("max_marches", 8),
         "default_hero_capacity": a.get("default_hero_capacity", 13470),
+        "base_check": a.get("base_check"),   # [low, high] for the member page's soft capacity check; None turns it off.
         "self": {"zh": a["self"]["zh"], "en": a["self"]["en"]},
         "tiers": [{"id": t["id"], "zh": t["zh"], "en": t["en"], "leaders": t.get("leaders", ""),
                    "optional": bool(t.get("optional"))} for t in a["tiers"]],

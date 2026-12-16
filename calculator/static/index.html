@@ -127,7 +127,7 @@
           <div class="grid two">
             <div class="fld" data-f="base">
               <label for="base"><span data-i18n="base">March capacity without heroes</span></label>
-              <input id="base" inputmode="numeric" autocomplete="off" placeholder="86,000" required aria-required="true" aria-describedby="baseHint">
+              <input id="base" inputmode="numeric" autocomplete="off" placeholder="86,000" required aria-required="true" aria-describedby="baseWarn baseHint">
             </div>
             <div class="fld">
               <label for="marches"><span data-i18n="marches">How many marches</span></label>
@@ -136,6 +136,7 @@
             </div>
           </div>
           <p class="help" id="baseHint"><span data-i18n="base_hint">On the march screen with no heroes placed, the number after “/” at the top.</span><span id="capHint"></span></p>
+          <p class="callout warn capwarn" id="baseWarn" role="status" aria-live="polite" hidden></p>
           <div class="capfield" id="capField">
             <div class="grid two">
               <div class="fld" data-f="join_cap">

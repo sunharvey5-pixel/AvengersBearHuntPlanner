@@ -7,6 +7,7 @@
     "leaders: rally leader names shown in dispatch guidance. Blank since 2026-12-10 so one page serves both bear traps: the plan labels the top and second rallies with a generic description instead (app.js note_top / note_second).",
     "joining_leads lists heroes the alliance accepts in the first slot of a joining march (Marlin and Hilde added 2026-12-10). When none is available, send troops with all three hero slots empty. An Auto own rally keeps a lead hero whose verified exclusive gear has a rally skill (Marlin); other lead heroes go to joining marches first.",
     "lead_order: first-skill class tie-breaker for joining leaders at the same level. V7.3 ranks attack before lethality for a separate multiplier; move lethality first if the strongest rally already has many attack skills. Other classes are damage-taken, chance-damage, and damage-over-time.",
+    "base_check: [low, high] usual range of march capacity without heroes. Outside it the member page shows a soft check (never blocks); set null to turn it off. 60,000-110,000 since 2026-12-16: members so far entered 79,000-96,200, and the mistakes seen were 144,210 (likely with heroes placed) and 40,000-50,000.",
     "lead_strength: average first-skill bonus per level (%) of joining leads weaker than the original four (about 5%/level, +25% at Lv5; unlisted heroes count as 5). At the same level a stronger lead takes the stronger rally before lead_order applies. Marlin: 40% chance of +50% damage, about +20% on average; Hilde: +3% attack per level, +15% at Lv5 (checked in game 2026-11-29)."
   ],
   "alliance": "AVG",
@@ -17,6 +18,7 @@
   "min_inf_per_march": 5000,
   "default_hero_capacity": 13470,
   "max_marches": 8,
+  "base_check": [60000, 110000],
   "round_to": 100,
   "joining_leads": ["amane", "chenko", "yeonwoo", "amadeus", "marlin", "hilde"],
   "lead_order": ["attack", "lethality", "dmg_taken", "chance_dmg", "dot"],

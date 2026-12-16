@@ -37,6 +37,9 @@
       march_legend: "出征条件", base: "不带英雄时的出征容量", base_hint: "出征页一个英雄都不放时，顶部人数「/」后面的数。",
       marches: "这次出几队", marches_opt: "{n} 队",
       self_rally: "我自己也开车（X0）", top_access: "我能进最强车",
+      base_warn_low: "{base} 比常见的 {low}～{high} 低不少。这一格是出征页一个英雄都不放时，顶部人数「/」后面的数，不是你打算派多少兵。确认没填错？",
+      base_warn_high: "{base} 比常见的 {low}～{high} 高不少。要先把出征页的英雄全部拿下来再看「/」后面的数；放着英雄时，每名英雄会多出约 {hero}。确认没填错？",
+      base_go: "去修改",
       join_cap: "参加集结每队上限", join_cap_none: "不限", r_cap: "参加集结上限：{cap}", new_tag: "新", cap_go: "去设置",
       cap_banner: "参加别人集结的每队上限现在可以自己填了。当前：{cap}。",
       join_cap_hint: "怎么填：按联盟对这场打熊的规定，默认 {cap}。不限人数就把这一格清空，参加的每队只受出征容量限制（带的英雄越多越大）；上限不一样就改成那个数，例如 {ex}，也可以写 100k。这一格只管参加别人集结的队伍，自己开的车不受影响。",
@@ -155,6 +158,9 @@
       base_hint: "On the march screen with no heroes placed, the number after “/” at the top.",
       marches: "How many marches", marches_opt: "{n} marches",
       self_rally: "I start my own rally (X0)", top_access: "I can get into the strongest rally",
+      base_warn_low: "{base} is well below the usual {low}–{high}. This box is the number after “/” at the top of the march screen with no heroes placed, not how many troops you plan to send. Sure it's right?",
+      base_warn_high: "{base} is well above the usual {low}–{high}. Remove all heroes from the march screen before reading the number after “/”: each placed hero adds about {hero}. Sure it's right?",
+      base_go: "Change it",
       join_cap: "Joining march cap", join_cap_none: "No cap", r_cap: "Joining cap: {cap}", new_tag: "New", cap_go: "Change the cap",
       cap_banner: "You can now set the per-march cap for joining rallies. Current setting: {cap}.",
       join_cap_hint: "How to fill it: use your alliance's rule for this bear hunt (default {cap}). No cap? Clear this box: each joining march is then limited only by its march capacity (more heroes, more room). A different cap? Enter it, e.g. {ex} or 100k. This only applies to marches joining someone else's rally; your own rally isn't affected.",
@@ -353,9 +359,25 @@
     p.append(pre, el("strong", { text: shown }), post || "");
     $("#joinCapHint").textContent = t("join_cap_hint", { cap: capText(meta.join_cap), ex: fmt(100000) });
     renderCapWarn();
+    renderBaseWarn();
   }
   // Soft check, never blocking: a cap at or above what one march can carry works like no cap (often the rally's total
   // capacity typed by mistake), and a cap far above the alliance default is worth a second look. The default never warns.
+  // Soft check against the alliance's usual range (alliance.json base_check). Mistakes seen: capacity read with heroes
+  // placed (too high) and planned troops per march typed instead (too low).
+  function baseWarning() {
+    const r = meta && meta.base_check, d = digits($("#base").value);
+    if (!Array.isArray(r) || !/^\d+$/.test(d)) return "";
+    const base = Number(d), [low, high] = r;
+    const args = { base: fmt(base), low: fmt(low), high: fmt(high), hero: fmt(meta.default_hero_capacity) };
+    return base < low ? t("base_warn_low", args) : base > high ? t("base_warn_high", args) : "";
+  }
+  function renderBaseWarn() {
+    if (!meta) return;
+    const box = $("#baseWarn"), msg = baseWarning();
+    box.textContent = msg;
+    box.hidden = !msg;
+  }
   const CAP_WARN_RATIO = 1.3;
   const HERO_FEW = 8;   // Fewer selected heroes than this shows a soft "did you miss any?" check.
   function capWarning(cap) {
@@ -1242,6 +1264,9 @@
     else if (saveInfo && saveInfo.pinSet) head.append(el("p", { class: "saveline", text: t("saved_pin") }));
     head.append(el("p", { class: "callout", id: "planDirty", hidden: !dirty },
       t("plan_dirty") + " ", el("button", { type: "button", class: "linkbtn", text: t("plan_dirty_go"), onclick: () => setTab("form", true) })));
+    const baseMsg = baseWarning();
+    if (baseMsg) head.append(el("p", { class: "callout warn" }, baseMsg + " ",
+      el("button", { type: "button", class: "linkbtn", text: t("base_go"), onclick: () => { setTab("form", true); focusField("base"); } })));
     const capMsg = res.join_cap ? capWarning(res.join_cap) : "";
     if (capMsg) head.append(el("p", { class: "callout warn" }, capMsg + " ",
       el("button", { type: "button", class: "linkbtn", text: t("cap_go"), onclick: () => { setTab("form", true); goCap(); } })));
@@ -2234,6 +2259,7 @@
     renderErrSum();
     $("#troopsRecalled").hidden = false;
     renderCapWarn();
+    renderBaseWarn();
     markDirty();
   }
 
@@ -2256,7 +2282,7 @@
     ["#inv_inf", "#inv_cav", "#inv_arc", "#base"].forEach((s) => prettify($(s)));
     prettify($("#join_cap"), capDigits);
     $("#join_cap").addEventListener("input", renderCapInfo);
-    $("#base").addEventListener("input", renderCapWarn);
+    $("#base").addEventListener("input", () => { renderCapWarn(); renderBaseWarn(); });
     $("#capBannerGo").addEventListener("click", goCap);
     $("#allHeroes").addEventListener("click", () => setAll(true));
     $("#noHeroes").addEventListener("click", () => setAll(false));
