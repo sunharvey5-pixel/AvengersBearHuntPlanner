@@ -1,9 +1,9 @@
 "use strict";
 // Arena hero data and every modeling assumption. Hero names, types and portraits come from heroes.json through /api/meta.
-// Sources: kingshotguide.com/heroes/<id> (Amane is listed there as "mikoto") for skill levels, compared on 2026-12-30 with the base
-// stats and level 5 skills at kingshot.net/heroes/<id>. Where they differ, kingshot.net is used: a third site
-// (kingshotoptimizer.com) agrees with it on every difference checked there, and so does the Chinese skill text. These are fan sites:
-// nothing here has been checked in-game yet, so every skill counts as unverified. None lists cooldowns, and targeting rules are scarce.
+// Sources: kingshotguide.com/heroes/<id> (Amane is listed there as "mikoto") for skill levels and kingshot.net/heroes/<id> for base stats,
+// both fan sites. On 2026-12-30 the skill texts of all 22 heroes were compared with the game (Eric's Veterancy and Jaeger's gear skill
+// were corrected), and the base stats of the nine heroes whose Power was read there matched. The game shows no cooldowns and hardly any
+// targeting rules: those come from replays of the owner's battles.
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -13,11 +13,17 @@
     step: 0.1,            // Simulation step in seconds.
     timeLimit: 90,        // Unknown in-game limit. A timeout counts as an attacker loss (timeoutScore).
     timeoutScore: 0,
-    attackInterval: 1,    // Seconds between basic attacks at +0% attack speed, for every hero.
+    // Timing in seconds, measured in three replays (2026-12-30); see test_matches_recorded_battles.
+    attackInterval: 1.07, // Between basic attacks at +0% attack speed: 1.0 was seen with the +7% of Zoe.
+    escortInterval: 1.3,  // The same for escorts. Not measured: 1.3 comes closest to how long the three battles took, 1.07 and 1.5 are close.
+    begin: { arc: 0.7, front: 1.3, back: 2.7 },  // The first basic attack: archers shoot at once, the others walk up from their row.
+    walk: 2,              // Infantry and cavalry need this long to reach the next squad. Archers stay where they are.
+    // Skill 1, 2, 3 and exclusive-gear skill, when the source gives no interval. All first skills were cast at 5-6 s and again 10 s later,
+    // Marlin's second skill at 3.6 s and then every 5 s. Other second and third skills could not be told apart in the replays.
+    cooldown: [10, 5, 5, 10],
+    firstCast: [6, 3.6, 3.6, 6],
+    castTime: [2, 1.07, 1.07, 1.07],  // A cast takes the place of basic attacks for this long.
     attackMultiplier: 1,  // Basic attack damage as a multiple of Attack.
-    cooldown: [8, 6, 6, 10],  // Skill 1, 2, 3 and exclusive-gear skill, when the source gives no interval.
-    firstCast: 0.5,       // The first cast comes after this share of the cooldown.
-    cooldownScale: 1,
     counter: 0,           // Extra damage for Infantry > Cavalry > Archers > Infantry. The official arena FAQ says that no troop type has
                           // an advantage (Kingshot_JP on X, 2025-08-02); fan guides say +10%, so that is one of the variants.
     critDamage: 1.5,
@@ -26,23 +32,38 @@
     // hero gear and exclusive gear keep the same ratio, so the hero screen is enough to work them out.
     escorts: 10,
     escortShare: 1 / 3,
-    singleHit: "random",  // What a single-target attack reaches in a squad: "random" (any unit left), "escorts" first or "hero" first.
-    spill: 0.3,           // Share of an area skill that also reaches the other squads in the target's row.
-    // Slots: 0 front left, 1 front right, 2 back left, 3 back middle, 4 back right, on both sides as one player sees the battle.
-    // Front left and back left open on the enemy front left, the other three on the enemy front right (Conquest Lab, targeting guide,
-    // 2026-07-16; Fandom wiki excerpts agree that front right faces three). The back row falls right to left (the same excerpts, and
-    // Conquest Lab for skills that aim at the back row); basic attacks take whoever is closest, which positions alone do not tell.
-    targets: [[0, 1, 4, 3, 2], [1, 0, 4, 3, 2], [0, 1, 4, 3, 2], [1, 0, 4, 3, 2], [1, 0, 4, 3, 2]],
+    heroWeight: 6,        // A single-target attack picks one unit of a squad, and the hero counts as this many escorts. No source says how
+                          // many; 3 to 8 come closest to when the heroes fell in the replays, 10 and more do not.
+    spill: [0.7, 0.2],    // Share of an area skill that also reaches the other squads in the target's row: front row, back row.
+    // Slots: 0 front left, 1 front right, 2 back left, 3 back middle, 4 back right, always as players see their own formation. The
+    // Defensive Lineup window lists the heroes in this order. In a battle the two sides face each other, so one side's left meets the
+    // other side's right (the owner's window compared with a replay of the same defense, 2026-12-30).
+    // Everyone opens on the front hero opposite. The back middle is equally close to both and takes the one on the right of the
+    // attacker's screen, on both sides (three replays; Conquest Lab, targeting guide, 2026-07-16). So three enemies open on the
+    // attacker's front right and on the defender's front left. The back row falls from that side as well: in three of the four back
+    // rows that broke in the replays, the far end lasted longest.
+    targets: {
+      attacker: [[1, 0, 2, 3, 4], [0, 1, 2, 3, 4], [1, 0, 2, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4]],
+      defender: [[1, 0, 4, 3, 2], [0, 1, 4, 3, 2], [1, 0, 4, 3, 2], [1, 0, 4, 3, 2], [0, 1, 4, 3, 2]],
+    },
   };
-  // Master Bonus: two Roman skills, level 0-10, for heroes and for escorts. Each level adds this share of Attack and Health in the
-  // arena. The opponent's Defensive Lineup window shows both levels; lineup Power leaves them out (kingshotoptimizer.com).
+  // Master Bonus: two of Roman's skills, level 0-10, one for escorts and one for heroes. Each level adds this share of Attack and
+  // Health in arena battles (in-game skill texts: 8% at level 4, 2% at level 1). The opponent's Defensive Lineup window shows both
+  // levels, escorts first; lineup Power leaves them out (kingshotoptimizer.com).
   const MASTER = 0.02;
-  // Changed one at a time to show how much a result depends on the assumptions.
-  const facing = [[1, 0, 4, 3, 2], [0, 1, 4, 3, 2], [1, 0, 4, 3, 2], [1, 0, 4, 3, 2], [0, 1, 4, 3, 2]];  // Each side's left faces the other's right.
-  const leftFirst = ASSUMPTIONS.targets.map(([a, b]) => [a, b, 2, 3, 4]);                               // The back row falls left to right.
+  // Hero Power, read from the "!" next to it for nine heroes in the game (2026-12-30). A hero's size is the base Health divided by the
+  // figure for the troop type: 8 for Gordon, 15 for Petra. Level 80 and five stars give hero * size, every finished skill the first
+  // figure (heroes below size 9) or the second, and gear gives the rest: gear is the share of the base stats that comes with hero * size
+  // of gear Power. growing: exponent for heroes who are not there yet (with four stars: 0.65 of the Power, 0.79 of the stats). The four
+  // Rare heroes could not be read; their skills are taken to be worth as much as those of Epic heroes.
+  const POWER = { size: { inf: 3330, cav: 2220, arc: 1665 }, hero: 87840, skill: [22560, 33840], gear: 0.428, growing: 0.55 };
+  // Changes to the assumptions, to show how much a result depends on them. Two of the four back rows in the replays broke in the middle
+  // first, so half of all sets start there; the others, with the default, keep the order above.
+  const from = (table) => table.map(([a, b, near, middle, far]) => [a, b, middle, near, far]);
+  const targets = { attacker: from(ASSUMPTIONS.targets.attacker), defender: from(ASSUMPTIONS.targets.defender) };
   const VARIANTS = [
-    { targets: facing }, { targets: leftFirst }, { cooldownScale: 0.7 }, { cooldownScale: 1.4 }, { defenseScale: 0.5 }, { defenseScale: 2 },
-    { singleHit: "escorts" }, { singleHit: "hero" }, { spill: 1 }, { counter: 0.10 },
+    { targets }, { cooldown: [10, 8, 8, 10], firstCast: [6, 5.8, 5.8, 6] }, { targets, walk: 3 }, { defenseScale: 0.7 }, { targets, defenseScale: 1.4 },
+    { heroWeight: 3 }, { targets, heroWeight: 10 }, { spill: [0.4, 0] }, { targets, spill: [1, 0.5] }, { targets, escortInterval: 1.07 }, { counter: 0.10 },
   ];
 
   // Level tables hold Lv1-Lv5 percentages; for gear that is the Conquest skill level, reached at gear level 1, 3, 5, 7, 9.
@@ -52,6 +73,7 @@
   // Ally targets: self, weakest, allies. Heals and stats reach heroes only; a buff also reaches their escorts.
   // Passive effects: stat, rescue (one-time heal), struck (stacks when hit), every (each N basic attacks), onhit (each basic attack).
   // with: n casts the skill together with skill n; mark adds a share of that skill's damage to its main target.
+  // ahead: how many times more often hits find a hero who rides ahead of the escorts. Helga was the first to fall in all three replays.
   // guess lists details that the source leaves open and that were filled in here.
   const D = (v, to, more) => Object.assign({ t: "dmg", v, to }, more);
   const stat = (name, v, more) => ({ t: "stat", stat: name, v, to: "self", ...more });
@@ -65,7 +87,7 @@
       passive("Agony Rush", { h: [20, 25, 30, 35, 40] }, [{ t: "rescue", v: "h", below: 50 }]),
       passive("Holy Might", { s: [3, 4, 5, 6, 7] }, [stat("spd", "s", { to: "allies" })]),
     ], gear: passive("Death or Glory", { a: up24 }, [stat("atk", "a", { when: "rescued" })]) },
-    helga: { stats: [1873, 2220, 36630], skills: [
+    helga: { stats: [1873, 2220, 36630], ahead: 3, skills: [
       active("Antler Assault", { d: [160, 176, 192, 208, 224] }, [D("d", "area"), { t: "stun", s: 1, to: "area" }]),
       active("Spear Charge", { d: [150, 165, 180, 195, 210] }, [D("d", "one")]),
       passive("Fury", { a: [4, 6, 8, 10, 12] }, [{ t: "struck", stat: "atk", v: "a", chance: 10, s: 3, max: 5 }]),
@@ -77,7 +99,7 @@
     ], gear: passive("Double Parry", { r: up30 }, [stat("red", "r")]) },
     eric: { stats: [2554, 3330, 49950], skills: [
       active("Ground Shock", { d: [120, 132, 144, 156, 168] }, [D("d", "one"), { t: "slow", v: 50, s: 4, to: "one" }]),
-      passive("Veterancy", { c: [8, 10, 12, 14, 16] }, [{ t: "struck", stat: "def", v: 20, chance: "c", s: 2, max: 5 }]),
+      passive("Veterancy", { c: [8, 10, 12, 14, 16], f: [8, 11, 14, 17, 20] }, [{ t: "struck", stat: "def", v: "f", chance: "c", s: 2, max: 5 }]),
       active("Hammer of Justice", { d: [80, 88, 96, 104, 112] }, [D("d", "area"), { t: "stun", s: 1, chance: 30, to: "area" }]),
     ], gear: passive("Blessed Hammer", { d: up30 }, [stat("dmg", "d")]) },
     howard: { stats: [1361, 2220, 26640], skills: [
@@ -107,7 +129,7 @@
       active("Dichotomy", { d: [270, 297, 324, 351, 378] }, [D("d", "one"),
         { t: "either", p: 50, a: { t: "weaken", v: 20, s: 2, to: "one" }, b: { t: "stun", s: 1.5, to: "one" } }], { guess: "even odds" }),
       active("Change of Fate", { d: [50, 55, 60, 65, 70] }, [D("d", "one", { lo: 5, hi: 600 })], { guess: "uniform roll" }),
-      active("Turn Card", { h: [100, 110, 120, 130, 140] }, [{ t: "heal", v: "h", to: "weakest", lo: 5, hi: 400 }], { guess: "uniform roll; weakest ally" }),
+      active("Turn Card", { h: [100, 110, 120, 130, 140] }, [{ t: "heal", v: "h", to: "weakest", lo: 5, hi: 400 }], { guess: "uniform roll" }),
     ], gear: passive("Weighted Deck", { l: [30, 60, 90, 120, 150] }, [stat("luck", "l")], { guess: "both roll limits rise by these percentage points" }) },
     chenko: { stats: [1776, 2220, 17760], skills: [
       active("Burst Fire", { d: [55, 60, 65, 70, 75] }, [D("d", "area", { hits: 4, every: 0.5 })]),
@@ -143,7 +165,7 @@
       active("Fatal Attraction", { d: [160, 176, 192, 208, 224] }, [D("d", "area"), { t: "stun", s: 2, to: "area" }]),
       active("Game of Chance", { d: [220, 240, 260, 280, 300] }, [{ t: "either", p: 50, a: D("d", "one"), b: { t: "heal", v: 50, to: "foe" } }], { guess: "even odds" }),
       active("Rumormonger", { a: up30 }, [{ t: "amp", v: "a", s: 3, to: "one" }], { guess: "single target" }),
-    ], gear: active("Sound of Silence", { s: [3, 3.5, 4, 4.5, 5] }, [{ t: "silence", s: "s", to: "one" }, D(300, "one")]) },
+    ], gear: active("Sound of Silence", { s: [3, 3.5, 4, 4.5, 5], d: [220, 240, 260, 280, 300] }, [{ t: "silence", s: "s", to: "one" }, D("d", "one")], { guess: "even steps between levels 1 and 5" }) },
     amane: { stats: [2157, 2220, 13320], skills: [
       active("Sakura Blossom", { a: [1.5, 2, 2.5, 3, 3.5], s: [2.5, 3, 3.5, 4, 4.5] },
         [{ t: "buff", stat: "atk", v: "a", s: 4, to: "allies" }, { t: "buff", stat: "spd", v: "s", s: 4, to: "allies" }]),
@@ -171,17 +193,20 @@
       active("Target Lock", { a: up30 }, [{ t: "mark", v: "a" }], { with: 0 }),
     ] },
   };
-  // Lineups that guides recommend for generation 2 and 3 kingdoms, front row first. Guides name the rows but rarely left and right,
-  // so the order inside a row is the one in which each guide lists the heroes.
+  // Lineups that guides recommend for generation 2 and 3 kingdoms, front row first, and real defenses in the order of the game's window.
+  // Guides name the rows but rarely left and right, so there the order inside a row is the one in which each guide lists the heroes.
+  // The first eight also serve as the attackers that a defense is tested against.
   const COMMON = [
     "eric amadeus petra jaeger marlin",   // kingshotmastery.com arena guide, generation 3, high spender
     "amadeus eric petra marlin hilde",    // a real defense at 1,191 points in the official wiki's screenshot (heroes read off the portraits)
+    "zoe amadeus petra marlin hilde",     // a real defense with 14.8M Power, from an alliance member's screenshot, 2026-12-30
     "zoe eric petra marlin jaeger",       // kingshotmastery.com, generation 3, low spender
     "howard zoe petra marlin jabel",      // kingshotmastery.com and u7buy.com, generation 3, free to play
     "petra howard zoe jabel jaeger",      // game-inform.com/king134, generation 3, free to play
     "howard helga marlin jabel jaeger",   // game-inform.com/king134, generation 3, spender
     "amadeus helga saul marlin jabel",    // kingshotmastery.com, generation 2, high spender
     "howard zoe marlin jabel chenko",     // kingshotmastery.com, generation 2, free to play
+    "petra eric amadeus marlin hilde",    // a real defense with 27.2M Power and 1,212 points, from the same member, 2026-12-30
   ].map((ids) => ids.split(" "));
-  return { ASSUMPTIONS, VARIANTS, MASTER, COMMON, HEROES, verified: false, source: "https://kingshotguide.com/heroes" };
+  return { ASSUMPTIONS, VARIANTS, MASTER, POWER, COMMON, HEROES };
 });

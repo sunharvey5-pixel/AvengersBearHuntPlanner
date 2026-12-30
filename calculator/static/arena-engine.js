@@ -1,7 +1,7 @@
 "use strict";
 // Simplified 5v5 arena battle (heroes with their escorts) and lineup search. An estimate for comparing lineups, not the game's
 // published formula.
-// A lineup is an array of five fighters in slot order (see ASSUMPTIONS.targets).
+// A lineup is an array of five fighters in slot order, as its owner sees it (see ASSUMPTIONS.targets).
 // fighter: { id, type, atk, def, hp, skills: [level, ...], gear: exclusive gear level 0-10, master: [hero, escort] Master Bonus levels };
 // level 0 leaves a skill out, and master may be missing.
 (function (root, factory) {
@@ -23,6 +23,9 @@
     };
   }
   const assume = (over) => Object.assign({}, data.ASSUMPTIONS, over);
+  // Hits spread over the whole escort group, so its escorts fall late and close together: with a quarter of their Health left, 9 of 10
+  // still stand (18 of 20 in a replay). hp: the Health of the group, counted in escorts.
+  const escortsUp = (hp, all) => all * (1 - Math.exp(-10 * hp / all));
 
   // Resolve skill levels once, so the battle loop reads plain numbers.
   function resolve(effect, lv, n) {
@@ -37,7 +40,7 @@
   function compile(f) {
     const def = data.HEROES[f.id];
     const [up, escUp] = (f.master || [0, 0]).map((level) => 1 + level * data.MASTER);
-    const c = { id: f.id, type: f.type, atk: f.atk * up, def: f.def, hp: f.hp * up, escAtk: f.atk * escUp, escHp: f.hp * escUp, team: [], stats: [], conds: [], casts: [], struck: [], every: [], onhit: [], rescue: null };
+    const c = { id: f.id, type: f.type, atk: f.atk * up, def: f.def, hp: f.hp * up, escAtk: f.atk * escUp, escHp: f.hp * escUp, ahead: def.ahead || 1, team: [], stats: [], conds: [], casts: [], struck: [], every: [], onhit: [], rescue: null };
     const list = def.skills.map((skill, i) => [skill, f.skills[i] || 0, i]);
     // Exclusive gear levels 1, 3, 5, 7, 9 raise the Conquest skill used here; 2, 4, 6, 8, 10 raise the Expedition skill.
     if (def.gear) list.push([def.gear, Math.ceil((f.gear || 0) / 2), 3]);
@@ -58,20 +61,23 @@
         else c[e.t].push(e);
       }
     }
+    c.varies = Object.fromEntries(["atk", "def", "spd"].map((name) => [name, [...c.conds, ...c.struck].some((e) => e.stat === name)]));
     return c;
   }
 
-  // One battle. random = null replaces every chance with its average, which makes one run enough for screening.
+  // One battle: mine attacks, or defends when A.defending is set. random = null replaces every chance with its average, which makes one
+  // run enough for screening.
   // Each slot holds a squad: a hero and a group of escorts. Both attack and take hits, and a squad stands until both are gone.
   function battle(mine, theirs, A, random) {
     const units = [], part = A.escortShare;
+    const begin = (c, slot) => (c.type === "arc" ? A.begin.arc : slot < 2 ? A.begin.front : A.begin.back);
     const add = (team, side) => team.forEach((c, slot) => units.push({
       c, side, slot, hp: c.hp, atk: 0, spd: 0, def: 0, dmg: 0, red: 0, crit: 0, heal: 0, luck: 0,
-      next: A.attackInterval, cds: c.casts.map((s) => (s.cd || A.cooldown[s.index]) * (s.cd ? 1 : A.cooldownScale) * A.firstCast),
+      next: begin(c, slot), aim: null, cds: c.casts.map((s) => (s.cd ? s.cd / 2 : A.firstCast[s.index])),
       stun: 0, silence: 0, amp: 0, ampT: 0, slow: 0, slowT: 0, weak: 0, weakT: 0, bAtk: 0, bAtkT: 0, bSpd: 0, bSpdT: 0,
-      grow: 0, stacks: c.struck.map(() => ({ n: 0, until: 0, gain: 0 })), hits: 0, rescued: false, inDmg: 0, inHeal: 0, died: -1, control: 0,
-      // n counts the escorts left; a fraction stands for wounded ones. lost collects this step's losses.
-      esc: { n: A.escorts, lost: 0, next: A.attackInterval, stun: 0, slow: 0, slowT: 0, weak: 0, weakT: 0, bAtk: 0, bAtkT: 0, bSpd: 0, bSpdT: 0 },
+      grow: 0, stacks: c.struck.map(() => ({ n: 0, until: 0, gain: 0 })), hits: 0, rescued: false, inDmg: 0, inHeal: 0, touched: false, died: -1, control: 0,
+      // n: escorts still standing. hp: the Health of the whole group, counted in escorts. lost: this step's losses.
+      esc: { n: A.escorts, hp: A.escorts, lost: 0, next: begin(c, slot), aim: null, stun: 0, slow: 0, slowT: 0, weak: 0, weakT: 0, bAtk: 0, bAtkT: 0, bSpd: 0, bSpdT: 0 },
     }));
     add(mine, 0); add(theirs, 1);
     const teams = [units.slice(0, 5), units.slice(5)];
@@ -79,6 +85,7 @@
       for (const e of u.c.stats) u[e.stat] += e.v / 100;
       for (const ally of teams[u.side]) for (const e of ally.c.team) u[e.stat] += e.v / 100;
     }
+    const aims = A.defending ? [A.targets.defender, A.targets.attacker] : [A.targets.attacker, A.targets.defender];
     const K = A.defenseScale * theirs.reduce((s, c) => s + c.def, 0) / 5;
     const later = [], pending = [];
     let now = 0;
@@ -100,19 +107,20 @@
     const attack = (u) => u.c.atk * Math.max(0, 1 + u.atk + cond(u, "atk") + force(u));
     const target = (u) => {
       const foes = teams[1 - u.side];
-      for (const slot of A.targets[u.slot]) if (up(foes[slot])) return foes[slot];
+      for (const slot of aims[u.side][u.slot]) if (up(foes[slot])) return foes[slot];
       return null;
     };
-    // How likely a single-target attack on this squad reaches the hero instead of an escort.
-    const heroOdds = (x) => {
-      if (x.hp <= 0) return 0;
-      if (x.esc.n <= 0 || A.singleHit === "hero") return 1;
-      return A.singleHit === "escorts" ? Math.max(0, 1 - x.esc.n) : 1 / (1 + x.esc.n);
+    // Whoever turns to another squad walks there first, except for archers. y: a hero or an escort group of squad u.
+    const turnTo = (u, y, x) => {
+      if (y.aim && y.aim !== x && u.c.type !== "arc") y.next += A.walk;
+      y.aim = x;
     };
+    // How likely a single-target attack on this squad reaches the hero instead of an escort.
+    const heroOdds = (x) => { const w = A.heroWeight * x.c.ahead; return x.hp <= 0 ? 0 : w / (w + x.esc.n); };
     // One aim serves a whole cast. hero: it reaches the target squad's hero. near: its area reaches the rest of the row.
     const takeAim = (x) => {
-      const p = heroOdds(x);
-      return random ? { hero: random() < p ? 1 : 0, near: random() < A.spill ? 1 : 0 } : { hero: p, near: A.spill };
+      const p = heroOdds(x), spill = A.spill[x.slot < 2 ? 0 : 1];
+      return random ? { hero: random() < p ? 1 : 0, near: random() < spill ? 1 : 0 } : { hero: p, near: spill };
     };
     const onMain = (main, aim) => (main.hp <= 0 ? 0 : main.esc.n <= 0 ? 1 : aim.hero);
     // The squads an enemy effect reaches: [squad, hits on its hero, hits on its escorts].
@@ -132,6 +140,7 @@
     }
     function strike(u, x, power, onHero, onEscorts) {
       if (BEATS[u.c.type] === x.c.type) power *= 1 + A.counter;
+      x.touched = true;
       if (onHero > 0 && x.hp > 0) {
         x.inDmg += onHero * power * (1 + (x.ampT > now ? x.amp : 0)) * Math.max(0, 1 - x.red) * K / (K + x.c.def * (1 + x.def + cond(x, "def")));
         for (let i = 0; i < x.stacks.length; i++) {
@@ -139,8 +148,8 @@
           x.stacks[i].gain += random ? Math.floor(hits + random()) : hits;
         }
       }
-      if (onEscorts > 0) {  // One hit removes at most one escort; the rest of a heavy hit is wasted.
-        x.esc.lost += onEscorts * Math.min(1, power * K / (K + x.c.def * part) / (x.c.escHp * part));
+      if (onEscorts > 0) {  // One hit fells at most one escort; the rest of a heavy hit is wasted.
+        x.esc.lost += onEscorts * Math.min(x.esc.hp / x.esc.n, power * K / (K + x.c.def * part) / (x.c.escHp * part));
       }
     }
     const crit = (u) => (!u.crit ? 1 : random ? (random() < u.crit ? A.critDamage : 1) : 1 + u.crit * (A.critDamage - 1));
@@ -184,7 +193,7 @@
           list = teams[u.side].filter((x) => x.hp > 0);
           if (e.to === "weakest") list = [list.reduce((a, b) => (b.hp / b.c.hp < a.hp / a.c.hp ? b : a))];
         }
-        for (const x of list) x.inHeal += amount;
+        for (const x of list) { x.inHeal += amount; x.touched = true; }
         return;
       }
       if (e.t === "grow") { u.grow += e.v / 100; return; }
@@ -209,41 +218,46 @@
       if (x[kt] <= now || v >= x[k]) { x[k] = v; x[kt] = Math.max(x[kt] > now && x[k] === v ? x[kt] : 0, now + s); }
     }
 
-    const steps = Math.round(A.timeLimit / A.step);
-    let mineUp = true, theirsUp = true;
-    for (let n = 1; n <= steps && mineUp && theirsUp; n++) {
-      now = n * A.step;
+    const step = A.step, steps = Math.round(A.timeLimit / step);
+    const standing = [5, 5];  // Squads left per side.
+    for (let n = 1; n <= steps && standing[0] && standing[1]; n++) {
+      now = n * step;
+      const soon = now + EPS;
       for (let i = 0; i < later.length;) {
         const p = later[i];
-        if (p.at > now + EPS) { i++; continue; }
+        if (p.at > soon) { i++; continue; }
         later[i] = later[later.length - 1];
         later.pop();
         harm(p.u, p.to, p.main, p.power, p.aim);
       }
-      for (const u of units) {
-        const g = u.esc;
-        if (g.n > 0 && g.stun <= now + EPS) {
-          g.next -= A.step * Math.max(0.1, 1 + haste(g));
-          if (g.next <= EPS) {
-            g.next += A.attackInterval;
-            const x = target(u), odds = x && heroOdds(x);
-            if (x) strike(u, x, u.c.escAtk * part * Math.max(0, 1 + force(g)), g.n * odds, g.n * (1 - odds));
+      for (let j = 0; j < units.length; j++) {  // Plain loops: this part runs thousands of times per battle.
+        const u = units[j], g = u.esc;
+        if (g.n > 0 && g.stun <= soon) {
+          g.next -= step * Math.max(0.1, 1 + haste(g));
+          const x = g.next <= EPS ? target(u) : null;
+          if (x) turnTo(u, g, x);
+          if (x && g.next <= EPS) {
+            const odds = heroOdds(x);
+            g.next += A.escortInterval;
+            strike(u, x, u.c.escAtk * part * Math.max(0, 1 + force(g)), g.n * odds, g.n * (1 - odds));
           }
         }
-        if (u.hp <= 0 || u.stun > now + EPS) continue;
+        if (u.hp <= 0 || u.stun > soon) continue;
         let due = false;
-        for (let i = 0; i < u.cds.length; i++) if ((u.cds[i] -= A.step) <= EPS) due = true;
-        u.next -= A.step * Math.max(0.1, 1 + u.spd + u.grow + cond(u, "spd") + haste(u));
+        for (let i = 0; i < u.cds.length; i++) if ((u.cds[i] -= step) <= EPS) due = true;
+        u.next -= step * Math.max(0.1, 1 + u.spd + u.grow + (u.c.varies.spd ? cond(u, "spd") : 0) + haste(u));
         const main = due || u.next <= EPS ? target(u) : null;
         if (!main) continue;
-        if (u.silence <= now + EPS) {
+        if (u.silence <= soon) {
           for (let i = 0; i < u.cds.length; i++) {
             if (u.cds[i] > EPS) continue;
             const s = u.c.casts[i], aim = takeAim(main);
-            u.cds[i] += s.cd || A.cooldown[s.index] * A.cooldownScale;
+            u.cds[i] += s.cd || A.cooldown[s.index];
+            u.next = Math.max(u.next, 0) + A.castTime[s.index];
             for (const e of s.effects) apply(u, e, main, 1, aim);
           }
         }
+        if (u.next <= EPS) turnTo(u, u, main);
         if (u.next <= EPS) {
           const aim = takeAim(main);
           u.next += A.attackInterval;
@@ -254,9 +268,15 @@
         }
       }
       // Both sides act on the same state; damage and effects land together, so neither side gains from going first.
-      mineUp = theirsUp = false;
-      for (const x of units) {
-        if (x.esc.lost) { x.esc.n -= x.esc.lost; x.esc.lost = 0; if (x.esc.n < 0.05) x.esc.n = 0; }
+      for (let j = 0; j < units.length; j++) {
+        const x = units[j], g = x.esc;
+        if (!x.touched) continue;
+        x.touched = false;
+        if (g.lost) {
+          g.hp = g.hp - g.lost < 0.05 ? 0 : g.hp - g.lost;
+          g.n = g.hp && escortsUp(g.hp, A.escorts);
+          g.lost = 0;
+        }
         if (x.hp > 0) {
           x.hp = Math.min(x.c.hp, x.hp + x.inHeal) - x.inDmg;
           if (x.hp <= 0) { x.hp = 0; x.died = now; }
@@ -273,7 +293,7 @@
           s.until = now + e.s;
           s.gain = 0;
         }
-        if (up(x)) { if (x.side) theirsUp = true; else mineUp = true; }
+        if (!up(x)) standing[x.side]--;
       }
       for (const [x, k, v, s, by] of pending) {
         if (k === "stun") {
@@ -284,13 +304,13 @@
         } else if (k === "silence") x.silence = Math.max(x.silence, now + s);
         else put(x, k === "atk" ? "bAtk" : k === "spd" ? "bSpd" : k === "weaken" ? "weak" : k, v, s);
       }
-      pending.length = 0;
+      if (pending.length) pending.length = 0;
     }
-    const left = (team) => team.reduce((s, x) => s + (x.hp / x.c.hp + x.esc.n * part) / (1 + A.escorts * part), 0) / 5;
-    const timeout = mineUp && theirsUp;
+    const left = (team) => team.reduce((s, x) => s + (x.hp / x.c.hp + x.esc.hp * part) / (1 + A.escorts * part), 0) / 5;
+    const timeout = standing[0] > 0 && standing[1] > 0;
     const front = teams[0].slice(0, 2).map((x) => (x.died < 0 ? now : x.died));
     return {
-      score: timeout ? A.timeoutScore : mineUp ? 1 : theirsUp ? 0 : 0.5, timeout, time: now,
+      score: timeout ? A.timeoutScore : standing[0] ? 1 : standing[1] ? 0 : 0.5, timeout, time: now,
       margin: left(teams[0]) - left(teams[1]), front: (front[0] + front[1]) / 2,
       control: teams[0].reduce((s, x) => s + x.control, 0),
     };
@@ -299,9 +319,10 @@
   // Win rate over random battles. The battles take the sets of assumptions in turn, so the result is their average and no single
   // unverified detail decides it; low and high show how far the sets disagree. assumptions: {...} uses one set with those changes.
   // theirs: one lineup, or a list of lineups that are met equally often (byFoe: the win rate against each).
-  // defending: mine is the lineup being attacked, so running out of time counts as a win.
+  // defending: mine is the lineup being attacked. It opens on other targets, and running out of time counts as a win.
   const SETS = [{}, ...data.VARIANTS].map(assume);
-  const DEFENDING = SETS.map((A) => Object.assign({}, A, { timeoutScore: 1 - A.timeoutScore }));
+  const guard = (A) => Object.assign({}, A, { timeoutScore: 1 - A.timeoutScore, defending: true });
+  const DEFENDING = SETS.map(guard);
   const lineups = (theirs) => (Array.isArray(theirs[0]) ? theirs : [theirs]);
   // About n battles per set of assumptions, spread evenly over the opponents.
   const spread = (n, many) => Math.ceil(n / many) * many * SETS.length;
@@ -309,18 +330,18 @@
     return rest.length < 2 ? [rest] : rest.flatMap((x, i) => permute(rest.filter((_, j) => j !== i)).map((p) => [x, ...p]));
   })([0, 1, 2, 3, 4]);
   // Everyone can look at a defense before attacking it. So each attacking lineup keeps its rows but takes the left-right order that
-  // does best against this defense in an average battle.
+  // does best against this defense in two average battles, one for either way in which a back row falls (the first two sets).
   const SHIFTS = ORDERS.filter((p) => p[0] < 2 && p[1] < 2);
   function adapt(mine, foe) {
     const tries = SHIFTS.map((p) => {
-      const team = p.map((i) => foe[i]), r = battle(mine, team, DEFENDING[0], null);
-      return { team, value: r.score + r.margin };
+      const team = p.map((i) => foe[i]), results = DEFENDING.slice(0, 2).map((A) => battle(mine, team, A, null));
+      return { team, value: results.reduce((sum, r) => sum + r.score + r.margin, 0), name: team.map((c) => c.id).join() };
     });
-    return tries.reduce((a, b) => (b.value < a.value ? b : a)).team;
+    return tries.reduce((a, b) => (b.value < a.value || (b.value === a.value && b.name < a.name) ? b : a)).team;
   }
   function evaluate(mine, theirs, options) {
-    const o = Object.assign({ runs: spread(50, lineups(theirs).length), seed: 500009, assumptions: null, defending: false }, options);
-    const sets = o.assumptions ? [assume(o.assumptions)] : o.defending ? DEFENDING : SETS;
+    const o = Object.assign({ runs: spread(60, lineups(theirs).length), seed: 500009, assumptions: null, defending: false }, options);
+    const sets = o.assumptions ? [assume(o.assumptions)].map((A) => (o.defending ? guard(A) : A)) : o.defending ? DEFENDING : SETS;
     const a = mine.map(compile), foes = lineups(theirs).map((team) => team.map(compile)).map((foe) => (o.defending ? adapt(a, foe) : foe));
     const sum = { win: 0, margin: 0, front: 0, control: 0, time: 0, timeout: 0 };
     const tally = (list) => list.map(() => ({ won: 0, of: 0 })), bySet = tally(sets), byFoe = tally(foes);
@@ -341,7 +362,7 @@
   function assess(mine, theirs, defending) {
     const foes = lineups(theirs), r = evaluate(mine, foes, { defending });
     const at = (s) => evaluate(mine, foes.map((team) => team.map((f) => Object.assign({}, f, { atk: f.atk * s, def: f.def * s, hp: f.hp * s }))),
-      { defending, runs: spread(20, foes.length) }).win;
+      { defending, runs: spread(24, foes.length) }).win;
     return Object.assign(r, { near: [Math.min(r.win, at(1.05)), Math.max(r.win, at(0.95))] });
   }
 
@@ -355,7 +376,7 @@
   function* search(pool, theirs, options) {
     const foes = lineups(theirs).map((team) => team.map(compile)), many = foes.length;
     // Several opponents cost more per lineup, so fewer lineups go on; every round still meets each opponent under every set.
-    const o = Object.assign({ keepSets: Math.max(12, Math.round(40 / many)), keepOrders: many > 1 ? 40 : 60, semis: 12, runs: spread(10, many),
+    const o = Object.assign({ keepSets: Math.max(12, Math.round(40 / many)), keepOrders: many > 1 ? 40 : 60, semis: 12, runs: spread(12, many),
       top: 3, lineup: null, defending: false }, options);
     const sets = o.defending ? DEFENDING : SETS, units = pool.map(compile);
     const quick = (idx, A = sets[0], against = foes) => {
@@ -368,14 +389,15 @@
     const tank = units.map((c) => c.hp * c.def);
     const better = (a, b) => b.value - a.value || (a.idx.join() < b.idx.join() ? -1 : 1);
 
-    // 1. Every hero set in one sensible order (sturdiest two in front, hardest hitter in the back middle).
+    // 1. Every hero set in one sensible order: the sturdiest two in front, the sturdiest of all where three enemies open, and the
+    // hardest hitter in the back middle.
     const groups = [...combinations(units.length, 5)], total = groups.length;
     const first = foes.slice(0, Math.max(2, Math.floor(20000 / total)));  // Big pools meet only the first opponents here.
     let rows = [];
     for (let n = 0; n < total; n++) {
       const byTank = groups[n].slice().sort((a, b) => tank[b] - tank[a]);
       const back = byTank.slice(2).sort((a, b) => units[b].atk - units[a].atk);
-      const idx = [byTank[1], byTank[0], back[1], back[0], back[2]];
+      const idx = [byTank[o.defending ? 0 : 1], byTank[o.defending ? 1 : 0], back[1], back[0], back[2]];
       rows.push({ idx, value: quick(idx, sets[0], first) });
       if (n % 25 === 24) yield { phase: 1, done: n + 1, total };
     }
@@ -415,7 +437,7 @@
     const rank = (a, b) => worth(b) - worth(a) || b.result.margin - a.result.margin || better(a, b);
     const heroes = (f) => f.idx.slice().sort((a, b) => a - b).join();
     const withOwn = (list) => (current && !list.includes(current) ? list.concat(current) : list);
-    const last = 2 * spread(50, many), work = list.length * o.runs + (o.semis + 1) * 3 * o.runs + (o.top + 1) * last;
+    const last = 2 * spread(60, many), work = list.length * o.runs + (o.semis + 1) * 3 * o.runs + (o.top + 1) * last;
     function* round(entries, runs, seed) {           // Without a seed: the last round, with the figures to show.
       for (const f of entries) {
         f.lineup = f.idx.map((i) => pool[i]);
@@ -468,10 +490,16 @@
   }
   // The five best-developed heroes of a pool, whatever lineup is placed. pool: from fill().
   const strongest = (pool) => pool.slice().sort((a, b) => growth(b) - growth(a)).slice(0, 5);
-  // Unknown opponent stats: the hero's base stats, developed like the player's own lineup and scaled by the two lineup powers.
-  function estimateStats(id, lineup, myPower, theirPower) {
-    const ratio = myPower > 0 && theirPower > 0 ? theirPower / myPower : 1;
-    return STATS.map((k, i) => Math.round(data.HEROES[id].stats[i] * mean(lineup.map((f) => f[k] / data.HEROES[f.id].stats[i])) * ratio));
+  // How developed a lineup is, from its Power: 1 stands for base stats, that is level 80 and five stars without gear. Power grows faster
+  // than stats, so 10% more Power means only about 6% better stats.
+  function developed(team, power) {
+    const P = data.POWER, sum = (list) => list.reduce((a, b) => a + b, 0), size = team.map((f) => data.HEROES[f.id].stats[2] / P.size[f.type]);
+    const body = P.hero * sum(size), done = body + sum(team.map((f, i) => data.HEROES[f.id].skills.length * P.skill[size[i] < 9 ? 0 : 1]));
+    return power > done ? 1 + P.gear * (power - done) / body : (power / done) ** P.growing;
   }
-  return { battle, compile, evaluate, assess, SETS, search, recommend, fill, strongest, estimateStats, assume, rng };
+  // Unknown opponent stats: the hero's base stats, developed like the player's own lineup and scaled by how the two Powers compare.
+  function estimateStats(id, lineup, lead = 1) {
+    return STATS.map((k, i) => Math.round(data.HEROES[id].stats[i] * mean(lineup.map((f) => f[k] / data.HEROES[f.id].stats[i])) * lead));
+  }
+  return { battle, compile, evaluate, assess, SETS, search, recommend, fill, strongest, developed, estimateStats, assume, escortsUp, rng };
 });

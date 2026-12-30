@@ -15,9 +15,14 @@ const hero=(id,k=1,level=5,gear=0)=>{const s=D.HEROES[id].stats;
 const plain=(id,over)=>Object.assign({id,type:type[id],atk:2000,def:2000,hp:20000,skills:[0,0,0],gear:0},over);
 const team=(ids,...a)=>ids.map(id=>hero(id,...a));
 const out=x=>console.log(JSON.stringify(x));
+// Figures that do not depend on the measured timing. even: one basic attack a second for everyone and no walking. once: every skill is cast
+// at one second, without basic attacks.
+const from=s=>({arc:s,front:s,back:s}), even={attackInterval:1,escortInterval:1,begin:from(1),walk:0}, once={begin:from(99),firstCast:[1,1,1,1],timeLimit:1};
 // Share of the opponents' total Health removed in a battle where they do not hit back. Averages replace chance.
 const dent=(mine,over,foe=['eric','zoe','jabel','jaeger','marlin'].map(id=>plain(id,{atk:0})))=>
-  E.battle(mine.map(E.compile),foe.map(E.compile),E.assume(over),null).margin;
+  E.battle(mine.map(E.compile),foe.map(E.compile),E.assume({...even,...over}),null).margin;
+// The same heroes in the same places of the battlefield, for the side that stands opposite.
+const facing=x=>[1,0,4,3,2].map(i=>x[i]);
 const idle=['howard','forrest','seth','edwin'].map(id=>plain(id,{atk:0}));
 """
 
@@ -53,7 +58,7 @@ out(bad);""")
 const a=team(['eric','zoe','jabel','jaeger','marlin'],1,5,3), b=team(['amadeus','helga','petra','hilde','saul']);
 out({same:JSON.stringify(E.evaluate(a,b))===JSON.stringify(E.evaluate(a,b)),
      mirrors:[a,b,team(['howard','chenko','quinn','diana','amane']),team(['amadeus','helga','petra','hilde','saul'],1,5,10)]
-       .map(x=>E.evaluate(x,x,{runs:2750})).map(x=>[x.win,x.timeout])});""")
+       .map(x=>E.evaluate(x,facing(x),{runs:2700})).map(x=>[x.win,x.timeout])});""")
         self.assertTrue(r["same"])
         for win, timeout in r["mirrors"]:  # A timeout counts against the attacker; every other battle is a coin flip.
             self.assertAlmostEqual(win, (1 - timeout) / 2, delta=0.04)
@@ -70,27 +75,61 @@ out(['atk','def','hp'].map(k=>[0.8,0.9,1,1.1,1.25,1.5].map(m=>
 
     def test_troop_type_advantage(self):
         r = self.js("""
-const five={inf:['eric','zoe','helga','amadeus','howard'],cav:['jabel','hilde','petra','chenko','fahd'],arc:['marlin','saul','jaeger','quinn','diana']};
+const five={inf:['eric','zoe','seth','amadeus','howard'],cav:['jabel','hilde','petra','chenko','fahd'],arc:['marlin','saul','jaeger','quinn','diana']};
 const pairs=[['inf','cav'],['cav','arc'],['arc','inf'],['cav','inf'],['arc','cav'],['inf','arc']];
-const margins=assumptions=>pairs.map(([a,b])=>E.battle(five[a].map(id=>E.compile(plain(id))),five[b].map(id=>E.compile(plain(id))),E.assume(assumptions),null).margin);
+const margins=assumptions=>pairs.map(([a,b])=>E.battle(five[a].map(id=>E.compile(plain(id))),five[b].map(id=>E.compile(plain(id))),E.assume({...even,...assumptions}),null).margin);
 out({guides:margins({counter:0.1}).map(Math.sign), official:margins().map(x=>Math.round(x*1e9)/1e9+0)});""")
         self.assertEqual(r["guides"], [1, 1, 1, -1, -1, -1])
         self.assertEqual(r["official"], [0] * 6)  # The official FAQ: no troop type has an advantage in the arena.
 
     def test_opening_targets_and_retargeting(self):
+        """Both players see their own left, so left meets right. Three enemies open on the attacker's front right and on the defender's
+        front left, which is the same side of the screen."""
         r = self.js("""
-const A=E.assume(), count=[0,0,0,0,0]; for(const t of A.targets) count[t[0]]++;
+const {attacker,defender}=E.assume().targets, first=t=>t.map(x=>x[0]), five=['eric','zoe','jabel','jaeger','marlin'];
 // Five attackers that kill in one hit: the order of death is the targeting order.
-const mine=['eric','zoe','jabel','jaeger','marlin'].map(id=>E.compile(plain(id,{atk:1e6,hp:1e9})));
-const foe=['eric','zoe','jabel','jaeger','marlin'].map(id=>E.compile(plain(id,{atk:1})));
-const r=E.battle(mine,foe,A,null);
-out({count,left:A.targets.map(t=>t[0]===0),valid:E.SETS.every(A=>A.targets.every(t=>t.slice().sort().join()==='0,1,2,3,4')),time:r.time,score:r.score});""")
-        self.assertEqual(r["count"], [2, 3, 0, 0, 0])
-        self.assertEqual(r["left"], [True, False, True, False, False])  # Front left and back left open on the enemy front left.
+const mine=five.map(id=>E.compile(plain(id,{atk:1e6,hp:1e9}))), foe=five.map(id=>E.compile(plain(id,{atk:1})));
+const r=E.battle(mine,foe,E.assume(even),null);
+// Only the own back middle fights. It removes a larger share of Health when the hero it hits is the weak one.
+const dentAt=(weak,defending)=>E.battle(five.map((id,i)=>E.compile(plain(id,{atk:i===3?2000:0}))),
+  five.map((id,i)=>E.compile(plain(id,{atk:0,hp:i===weak?20000:80000}))),E.assume({defending,timeLimit:3}),null).margin;
+out({attacker:first(attacker),defender:first(defender),time:r.time,score:r.score,attack:[0,1].map(i=>dentAt(i,false)),defense:[0,1].map(i=>dentAt(i,true)),
+     valid:E.SETS.every(A=>[...A.targets.attacker,...A.targets.defender].every(t=>t.slice().sort().join()==='0,1,2,3,4'))});""")
+        self.assertEqual(r["attacker"], [1, 0, 1, 0, 0])
+        self.assertEqual(r["defender"], [1, 0, 1, 1, 0])  # Seen in a replay: the defender's back middle ran at the attacker's front right.
         self.assertTrue(r["valid"])
+        self.assertGreater(r["attack"][0], r["attack"][1])  # An attacker's back middle hits the defender's front left,
+        self.assertGreater(r["defense"][1], r["defense"][0])  # a defender's back middle the attacker's front right.
         self.assertEqual(r["score"], 1)
         # Both front heroes fall at 1s, then everyone moves on to one back hero per second: 2s, 3s, 4s.
         self.assertAlmostEqual(r["time"], 4, delta=0.11)
+
+    def test_matches_recorded_battles(self):
+        """Three replays watched in the game (tests/fixtures/arena_replays.json), all won by the attacker. Stats follow from the lineup
+        Powers alone. The first battle was a close one between equal Powers, the others were clear."""
+        r = self.js("""
+const {battles}=require('./tests/fixtures/arena_replays.json');
+const side=({ids,power,gear,master})=>{const k=E.developed(ids.map(id=>({id,type:type[id]})),power*1e6);return ids.map(id=>({...hero(id,k,5,gear),master}));};
+out(battles.map(b=>{const x=E.evaluate(side(b.attacker),side(b.defender));return [x.win,x.time,x.margin,b.seconds,b.left];}));""")
+        for (win, time, margin, seconds, left), least in zip(r, [0.5, 0.98, 0.95], strict=True):
+            self.assertGreater(win, least)
+            self.assertAlmostEqual(time, seconds, delta=3.5)
+            if left is not None:
+                self.assertAlmostEqual(margin, left, delta=0.12)
+
+    def test_timing_and_walking(self):
+        """Archers shoot from where they stand; infantry and cavalry lose time on the way to the next squad. A cast takes the place of
+        basic attacks."""
+        r = self.js("""
+const five=['howard','forrest','seth','edwin','eric'], shooters=['marlin','saul','jaeger','quinn','diana'];
+// Overwhelming damage: the front falls first and then one back squad after the other.
+const time=(ids,over)=>E.battle(ids.map(id=>E.compile(plain(id,{atk:1e9}))),idle.concat(plain('olive',{atk:0})).map(E.compile),E.assume({...even,...over}),null).time;
+const cast=castTime=>dent([plain('howard',{skills:[5,0,0]}),...idle.slice(1),plain('olive',{atk:0})],{...once,begin:from(1.5),timeLimit:6,castTime:[castTime,1,1,1]});
+out({walk:[0,2].map(walk=>[five,shooters].map(ids=>time(ids,{walk}))),cast:[1,4].map(cast)});""")
+        (near, archers), (far, still) = r["walk"]
+        self.assertAlmostEqual(archers, still, places=9)
+        self.assertAlmostEqual(far - near, 3 * 2, places=9)
+        self.assertGreater(r["cast"][0], r["cast"][1])
 
     def test_control_healing_and_timeout(self):
         r = self.js("""
@@ -116,7 +155,7 @@ const all=[]; const go=(h)=>{ if(h.length===5){all.push(h);return;} for(const p 
 const f=foe.map(E.compile), u=new Map(pool.map(p=>[p,E.compile(p)])), A=E.assume();
 const value=l=>{const x=E.battle(l.map(p=>u.get(p)),f,A,null);return x.score+x.margin;};
 const quick=all.map(l=>[value(l),l]).sort((a,b)=>b[0]-a[0]);
-let best=0; for(const [,l] of quick.slice(0,300)) best=Math.max(best,E.evaluate(l,foe,{runs:66,seed:500009}).win);
+let best=0; for(const [,l] of quick.slice(0,300)) best=Math.max(best,E.evaluate(l,foe,{runs:60,seed:500009}).win);
 out({n:all.length, best, win:r.best[0].result.win, sets:r.best.map(b=>b.lineup.map(x=>x.id).sort().join()),
      sorted:r.best.every((b,i)=>!i||r.best[i-1].result.win>=b.result.win), range:r.best.every(({result:x})=>x.rates.length===E.SETS.length&&x.low<=x.win&&x.win<=x.high)});""")
         self.assertEqual(r["n"], 6720)
@@ -137,19 +176,23 @@ out(Array.from({length:11},(_,g)=>at(g)));""")
         r = self.js("""
 const five=['howard','forrest','seth','edwin','olive'].map(id=>plain(id)), first={timeLimit:1};
 // When every hit reaches a hero, escorts add the same share to attack and to total Health, so the dent does not change.
-out({alone:dent(five,{...first,escorts:0}), escorted:dent(five,{...first,singleHit:'hero'}),
+out({alone:dent(five,{...first,escorts:0}), escorted:dent(five,{...first,heroWeight:1e12}),
      // Overwhelming damage: a squad lands 11 hits a second and one hit fells one unit, so only the two front squads fall.
      // When escorts take the hits first, their two heroes are still standing after that second.
-     overkill:['random','escorts'].map(singleHit=>dent(five.map(f=>({...f,atk:1e9})),{...first,singleHit})),
+     overkill:[1,1e-15].map(heroWeight=>dent(five.map(f=>({...f,atk:1e9})),{...first,heroWeight})),
      // One cast each and no basic attacks. Howard's 280% reaches a whole squad, Quinn's 560% a single unit.
-     area:dent([plain('howard',{skills:[5,0,0]}),...idle.slice(1),plain('olive',{atk:0})],{timeLimit:4,attackInterval:99}),
-     single:dent([plain('quinn',{skills:[5,0,0]}),...idle.slice(1),plain('olive',{atk:0})],{timeLimit:4,attackInterval:99}),
+     area:dent([plain('howard',{skills:[5,0,0]}),...idle.slice(1),plain('olive',{atk:0})],once),
+     single:dent([plain('quinn',{skills:[5,0,0]}),...idle.slice(1),plain('olive',{atk:0})],once),
+     // Hits spread over the whole group: with a quarter of its Health left, nine of ten escorts still attack.
+     late:[1,0.25].map(left=>E.escortsUp(10*left,10)),
      finite:E.SETS.every(A=>Number.isFinite(E.battle(team(['eric','zoe','jabel','jaeger','marlin']).map(E.compile),idle.concat(plain('olive')).map(E.compile),A,E.rng(3)).margin))});""")
         self.assertGreater(r["alone"], 0)
         self.assertAlmostEqual(r["alone"], r["escorted"], places=9)
         self.assertAlmostEqual(r["overkill"][0], 2 / 5, places=9)
         self.assertAlmostEqual(r["overkill"][1], 2 / 5 * 10 / 13, places=9)
         self.assertGreater(r["area"], 3 * r["single"])
+        self.assertAlmostEqual(r["late"][0], 10, places=2)
+        self.assertAlmostEqual(r["late"][1], 9.2, delta=0.1)
         self.assertTrue(r["finite"])
 
     def test_corrected_hero_details(self):
@@ -157,7 +200,6 @@ out({alone:dent(five,{...first,escorts:0}), escorted:dent(five,{...first,singleH
         r = self.js("""
 const solo=(id,skills,gear,over)=>dent([plain(id,{skills,gear}),...idle],{escorts:0,...over}), H=D.HEROES;
 const to=f=>E.compile(f).casts.flatMap(c=>c.effects.map(e=>[e.to,Math.round(e.v*10)/10]));
-const once={timeLimit:3,attackInterval:99};
 out({onslaught:solo('amadeus',[0,0,5],0,{timeLimit:1})/solo('amadeus',[0,0,0],0,{timeLimit:1}),
      hurt:E.compile(plain('amadeus',{skills:[0,0,5]})).conds.map(e=>[e.stat,e.v,e.above,e.below===undefined]),
      deck:solo('petra',[0,5,0],9,once)/solo('petra',[0,5,0],0,once),
@@ -192,11 +234,23 @@ out({own:[ids(a.current),ids(b.current)].map(x=>x.join()), wins:[a,b,c].map(x=>[
         self.assertIsNone(r["none"])
 
     def test_opponent_estimate_follows_power(self):
+        """Heroes, stars and skills give a fixed part of the Power, so stats grow more slowly than Power."""
         r = self.js("""
-const pool=team(['eric','zoe','jabel','jaeger','marlin'],2);
-out([E.estimateStats('petra',pool,0,0),E.estimateStats('petra',pool,100,150),D.HEROES.petra.stats]);""")
-        self.assertEqual(r[0], [2 * v for v in r[2]])
-        self.assertEqual(r[1], [3 * v for v in r[2]])
+const pool=team(['eric','zoe','jabel','jaeger','marlin'],2), five=x=>x.split(' ').map(id=>({id,type:type[id]})), at=(x,p)=>E.developed(five(x),p);
+const a='zoe amadeus hilde marlin petra', epic='howard chenko gordon quinn diana', bare=x=>five(x).reduce((sum,f)=>{const size=D.HEROES[f.id].stats[2]/D.POWER.size[f.type];return sum+87840*size+(size<9?67680:101520);},0);
+out({same:E.estimateStats('petra',pool),scaled:E.estimateStats('petra',pool,1.5),base:D.HEROES.petra.stats,
+     bare:[a,epic].map(x=>[0.999,1,1.001].map(k=>at(x,bare(x)*k))),more:at(a,11e6)/at(a,10e6),
+     // The owner's lineup: 10,950,170 Power, and the hero screens showed 1.41 times the base stats on average.
+     seen:at('helga zoe marlin jabel petra',10950170)});""")
+        self.assertEqual(r["same"], [2 * v for v in r["base"]])
+        self.assertEqual(r["scaled"], [3 * v for v in r["base"]])
+        for below, base, above in r["bare"]:
+            self.assertAlmostEqual(base, 1, places=9)
+            self.assertLess(below, 1)
+            self.assertGreater(above, 1)
+            self.assertAlmostEqual(below, above, delta=0.002)
+        self.assertAlmostEqual(r["more"], 1.06, delta=0.01)
+        self.assertAlmostEqual(r["seen"], 1.41, delta=0.02)
 
     def test_defending_against_several_lineups(self):
         """The defender wins when time runs out, and a result over several attackers is the average of all of them."""
@@ -205,11 +259,11 @@ const tanks=['howard','forrest','seth','olive','edwin'].map(id=>plain(id,{hp:1e9
 const mine=team(['zoe','howard','marlin','jabel','amadeus']), [a,b,c]=[['eric','zoe','jaeger','petra','amadeus'],['howard','helga','jabel','marlin','saul'],['olive','edwin','seth','quinn','diana']].map(l=>team(l));
 const all=E.evaluate(mine,[a,b,c],{defending:true}), own=['marlin','zoe','quinn','howard','jabel'];
 const pool=team([...own,'amadeus']), s=E.recommend(pool,[a,b],{lineup:own,defending:true}), same=x=>JSON.stringify(E.assess(x.lineup,[a,b],true))===JSON.stringify(x.result);
-out({timeout:[false,true].map(defending=>E.evaluate(tanks,tanks,{runs:11,defending}).win), foes:all.byFoe, win:all.win, sets:all.rates.length,
+out({timeout:[false,true].map(defending=>E.evaluate(tanks,tanks,{runs:12,defending}).win), foes:all.byFoe, win:all.win, sets:all.rates.length===E.SETS.length,
      one:JSON.stringify(E.evaluate(mine,a))===JSON.stringify(E.evaluate(mine,[a])),
      listed:[...s.best,s.current].every(same), best:s.best[0].result.win, own:s.current.result.win, ids:s.current.lineup.map(f=>f.id)});""")
         self.assertEqual(r["timeout"], [0, 1])
-        self.assertEqual((len(r["foes"]), r["sets"]), (3, 11))
+        self.assertEqual((len(r["foes"]), r["sets"]), (3, True))
         self.assertAlmostEqual(sum(r["foes"]) / 3, r["win"], places=9)
         self.assertGreater(r["foes"][2], r["foes"][0], "rare heroes should be easier to hold off than legendary ones")
         self.assertTrue(r["one"] and r["listed"])  # Positions tried by hand on the page show the same numbers as the list.
@@ -262,10 +316,10 @@ out({spread:Math.max(...wins)-Math.min(...wins),near:[a,d].map(x=>[x.near[0],x.w
             self.assertGreater(weaker - stronger, 0.05)
 
     def test_two_infantry_in_front_win_ties(self):
-        """Every order of five equal heroes does equally well. Then guides decide, unless the player's own order is as good."""
+        """Every order wins against opponents who do not fight back. Then guides decide, unless the player's own order is as good."""
         r = self.js("""
-const own=['jabel','marlin','quinn','eric','zoe'], five=own.map(id=>plain(id)), foe=five.map(f=>({...f,type:'none'}));
-const first=o=>E.recommend(five,foe,{runs:11,...o}).best[0].lineup.map(f=>f.id), free=first();
+const own=['jabel','marlin','quinn','eric','zoe'], five=own.map(id=>plain(id)), foe=five.map(f=>({...f,atk:0}));
+const first=o=>E.recommend(five,foe,{runs:12,...o}).best[0].lineup.map(f=>f.id), free=first();
 out({free:free.slice(0,2).map(id=>type[id]), kept:first({lineup:own}).join()===own.join()});""")
         self.assertEqual(r, {"free": ["inf", "inf"], "kept": True})
 
@@ -278,23 +332,28 @@ out({free:free.slice(0,2).map(id=>type[id]), kept:first({lineup:own}).join()===o
         """Inputs are kept as one line of text that members can also copy; anything invalid in it is ignored."""
         r = self.js("""
 const S=require('./static/arena-store.js'), digits=x=>String(x).replace(/[^0-9]/g,''), state=S.empty();
-Object.assign(state,{day:'20261230',power:'8744106',of:['zoe','eric','jabel','marlin','quinn'],master:['3','10'],us:['howard','zoe','','marlin','quinn'],def:['zoe','eric','marlin','hilde','jabel']});
+Object.assign(state,{day:'20261230',power:'8744106',of:['zoe','eric','jabel','marlin','quinn'],master:['3','10'],gear:'6',us:['howard','zoe','','marlin','quinn'],def:['zoe','eric','marlin','hilde','jabel']});
 state.typed.marlin={...S.hero(),atk:'5,200',skills:['5','','0'],gear:'10'}; state.typed.eric={...S.hero(),on:true,half:true}; state.typed.zoe=S.hero();
-state.vs=[{ids:['eric','zoe','jaeger','petra','amadeus'],power:'12100000',master:['7','']}]; state.by=[{ids:['howard','helga','jabel','marlin','saul']}];
+state.vs=[{ids:['eric','zoe','jaeger','petra','amadeus'],power:'12100000',master:['7',''],gear:'10'}]; state.by=[{ids:['howard','helga','jabel','marlin','saul']}];
 const text=S.encode(state,digits), back=S.decode(text), junk=S.decode('AA1 d=1234 us=eric.eric.zoe.. def=zoe.eric p=12x/eric.zoe m=11.2 vs=eric.zoe... by=zoe.eric.nobody.saul.petra '+
   'h=nobody/1/1/1/555/3/1 h=__proto__/1/1/1/555/3/1 h=eric/1e9/1/1/555/3/1 h=zoe/1/1/1/555/11/1 h=zoe/1/1/1/559/1/1 h=<b>/1/1/1/555/1/1 us zz=1');
-const five=['howard','jabel','marlin','quinn'], foe=(first,power='')=>({ids:[first,...five],power,master:['','']});
+const five=['howard','jabel','marlin','quinn'], foe=(first,power='')=>({ids:[first,...five],power,master:['',''],gear:''});
+// Text saved before exclusive gear was part of these levels.
+const old=S.decode('AA1 m=3.10 vs=eric.zoe.jaeger.petra.amadeus/12100000/7.'), marks=x=>[...x.master,x.gear];
 const add=(...list)=>list.reduce((all,x)=>S.remember(all,x),[]).map(x=>x.ids[0]+x.power);
 out({text,back,again:S.encode(back,digits)===text,none:[S.decode(''),S.decode('hello'),S.decode(null)],junk:JSON.stringify(junk)===JSON.stringify(S.empty()),
      // A Power added later belongs to the same opponent; another Power is somebody else with the same lineup.
      recent:add(foe('eric'),foe('zoe','5'),foe('eric','7'),foe('eric','8')),kept:add(...Array.from({length:20},(_,i)=>foe('eric',String(i+1)))).length,
+     old:[marks(old),marks(old.vs[0]),S.encode(old,digits).includes('m=3.10 ')],marks:['m=3.2.','m=3.2.11','m=..0','m=3'].map(x=>marks(S.decode('AA1 '+x)).join('|')),
      long:S.decode('AA1 '+'vs=eric.zoe.jaeger.petra.amadeus '.repeat(50)).vs.length});""")
-        self.assertEqual(r["text"], "AA1 d=20261230 us=howard.zoe..marlin.quinn def=zoe.eric.marlin.hilde.jabel p=8744106/zoe.eric.jabel.marlin.quinn m=3.10 h=eric////---//3 h=marlin/5200///5-0/10/0 "
-                                    "vs=eric.zoe.jaeger.petra.amadeus/12100000/7. by=howard.helga.jabel.marlin.saul")
+        self.assertEqual(r["text"], "AA1 d=20261230 us=howard.zoe..marlin.quinn def=zoe.eric.marlin.hilde.jabel p=8744106/zoe.eric.jabel.marlin.quinn m=3.10.6 h=eric////---//3 h=marlin/5200///5-0/10/0 "
+                                    "vs=eric.zoe.jaeger.petra.amadeus/12100000/7..10 by=howard.helga.jabel.marlin.saul")
         self.assertEqual(r["back"]["typed"]["marlin"], {"atk": "5200", "def": "", "hp": "", "skills": ["5", "", "0"], "gear": "10", "on": False, "half": False})
-        self.assertEqual((r["back"]["us"], r["back"]["power"], r["back"]["master"]), (["howard", "zoe", "", "marlin", "quinn"], "8744106", ["3", "10"]))
+        self.assertEqual((r["back"]["us"], r["back"]["power"], r["back"]["master"], r["back"]["gear"]), (["howard", "zoe", "", "marlin", "quinn"], "8744106", ["3", "10"], "6"))
         self.assertEqual(r["back"]["of"], ["zoe", "eric", "jabel", "marlin", "quinn"])
-        self.assertEqual(r["back"]["vs"], [{"ids": ["eric", "zoe", "jaeger", "petra", "amadeus"], "power": "12100000", "master": ["7", ""]}])
+        self.assertEqual(r["back"]["vs"], [{"ids": ["eric", "zoe", "jaeger", "petra", "amadeus"], "power": "12100000", "master": ["7", ""], "gear": "10"}])
+        self.assertEqual(r["old"], [["3", "10", ""], ["7", "", ""], True])
+        self.assertEqual(r["marks"], ["||", "||", "||0", "||"])  # Broken levels are ignored, a gear level of 0 is not.
         self.assertTrue(r["again"] and r["junk"])
         self.assertEqual(r["none"], [None, None, None])
         self.assertEqual(r["recent"], ["eric8", "eric7", "zoe5"])

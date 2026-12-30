@@ -1,0 +1,27 @@
+{
+  "about": [
+    "Three arena replays watched in the game on 2026-12-30, for calibrating static/arena-data.js. All were won by the attacker.",
+    "ids: heroes in window order (front left, front right, back left, back middle, back right), as their owner sees them.",
+    "power: lineup Power in millions. master: Master Bonus levels [heroes, escorts]. gear: rough average of the exclusive gear levels.",
+    "fell: seconds until each hero fell, null when still standing at the end. Read off frames a third of a second apart; the times of",
+    "Saul and Marlin in the first battle are rough. seconds: until the last escort of the losing side fell.",
+    "left: the winner's share of all Health at the end, heroes and escorts together, null when it was not read."
+  ],
+  "battles": [
+    {
+      "attacker": {"ids": ["jabel", "zoe", "marlin", "petra", "saul"], "power": 10.0, "master": [2, 3], "gear": 4, "fell": [10, 9, null, null, null]},
+      "defender": {"ids": ["zoe", "helga", "saul", "jabel", "marlin"], "power": 9.7, "master": [0, 4], "gear": 4, "fell": [9.5, 5.2, 14, 12, 18]},
+      "seconds": 20, "left": null
+    },
+    {
+      "attacker": {"ids": ["zoe", "amadeus", "hilde", "marlin", "petra"], "power": 14.8, "master": [4, 4], "gear": 7, "fell": [null, null, null, null, null]},
+      "defender": {"ids": ["zoe", "helga", "saul", "jabel", "marlin"], "power": 9.5, "master": [0, 4], "gear": 4, "fell": [5.9, 4.8, 9.3, 11.3, 14.8]},
+      "seconds": 16.5, "left": 0.73
+    },
+    {
+      "attacker": {"ids": ["helga", "zoe", "marlin", "jabel", "petra"], "power": 10.8, "master": [0, 4], "gear": 4, "fell": [6.2, 8.8, null, 18, null]},
+      "defender": {"ids": ["zoe", "petra", "diana", "marlin", "jabel"], "power": 9.2, "master": [2, 3], "gear": 4, "fell": [7.6, 6.8, 17.8, 20.6, 19.4]},
+      "seconds": 22.5, "left": 0.23
+    }
+  ]
+}

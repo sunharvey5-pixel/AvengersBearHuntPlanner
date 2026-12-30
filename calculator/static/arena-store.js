@@ -1,10 +1,11 @@
 "use strict";
 // ArenaAssistant inputs as one line of text. The page keeps it in this browser, and members can copy it to another device.
-// Example: AA1 d=20261230 us=howard.zoe.jabel.marlin.quinn def=.... p=8744106/howard.zoe.jabel.marlin.quinn m=3.2 h=marlin/5200///543/6/1 vs=eric.zoe.jaeger.petra.amadeus/12100000/7.5
-//   d    day of the last change; p: own Power and the lineup that it belongs to; m: own Master Bonus levels, heroes.escorts
+// Example: AA1 d=20261230 us=howard.zoe.jabel.marlin.quinn def=.... p=8744106/howard.zoe.jabel.marlin.quinn m=3.2.6 h=marlin/5200///543/7/1 vs=eric.zoe.jaeger.petra.amadeus/12100000/7.5.10
+//   d    day of the last change; p: own Power and the lineup that it belongs to
+//   m    own levels: Master Bonus for heroes.escorts, then the exclusive gear level of heroes without their own one, when given
 //   us   own attack lineup in slot order; an empty slot stays empty between the dots; def: own defense lineup
 //   h    one own hero: id/Attack/Defense/Health/skill levels ("-" when not set)/exclusive gear/flags (1: reserve, 2: half developed)
-//   vs   opponents met lately, newest first: lineup/Power/Master Bonus levels; by: lineups that beat the own defense
+//   vs   opponents met lately, newest first: lineup/Power/levels as in m; by: lineups that beat the own defense
 (function (root, factory) {
   const api = factory(typeof module === "object" && module.exports ? require("./arena-data.js") : root.ArenaData);
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -13,7 +14,7 @@
   const HEAD = "AA1", STATS = ["atk", "def", "hp"], LISTS = 8;
   const nobody = () => ["", "", "", "", ""];
   const hero = () => ({ on: false, half: false, atk: "", def: "", hp: "", skills: ["", "", ""], gear: "" });
-  const side = () => ({ power: "", master: ["", ""] });
+  const side = () => ({ power: "", master: ["", ""], gear: "" });
   const empty = () => Object.assign({ day: "", us: nobody(), def: nobody(), of: nobody(), typed: {}, vs: [], by: [] }, side());
 
   // Text from another device or person: keep what is valid and ignore the rest.
@@ -24,7 +25,10 @@
     return new Set(placed).size === placed.length && (!full || placed.length === 5) ? ids : null;
   }
   const power = (text) => (/^\d{0,13}$/.test(text) ? text : "");
-  const master = (text) => (/^(10|\d|)\.(10|\d|)$/.test(text) ? text.split(".") : ["", ""]);
+  function levels(text) {
+    const [, heroes = "", escorts = "", gear = ""] = /^(10|\d|)\.(10|\d|)(?:\.(10|\d))?$/.exec(text) || [];
+    return { master: [heroes, escorts], gear };
+  }
   function decode(text) {
     const words = String(text || "").trim().split(/\s+/);
     if (words.shift() !== HEAD) return null;
@@ -38,10 +42,10 @@
         state.power = power(strength);
         state.of = lineup(who, true) || state.of;
       }
-      else if (key === "m") state.master = master(value);
+      else if (key === "m") Object.assign(state, levels(value));
       else if ((key === "vs" || key === "by") && state[key].length < LISTS) {
-        const [who, strength = "", levels = ""] = value.split("/"), ids = lineup(who, true);
-        if (ids) state[key].push(key === "by" ? { ids } : { ids, power: power(strength), master: master(levels) });
+        const [who, strength = "", marks = ""] = value.split("/"), ids = lineup(who, true);
+        if (ids) state[key].push(key === "by" ? { ids } : { ids, power: power(strength), ...levels(marks) });
       } else if (key === "h") {
         const m = /^([a-z]+)\/(\d{0,9})\/(\d{0,9})\/(\d{0,9})\/([0-5-]{0,3})\/(10|\d|)\/([0-3])$/.exec(value);
         if (!m || !Object.hasOwn(data.HEROES, m[1])) continue;
@@ -51,10 +55,11 @@
     }
     return state;
   }
-  const foe = (x) => [x.ids.join("."), x.power, x.master.join(".")].join("/");
+  const packed = (x) => x.master.join(".") + (x.gear && "." + x.gear);
+  const foe = (x) => [x.ids.join("."), x.power, packed(x)].join("/");
   // digits: turns a stat as typed ("4,700") into digits, or "" while it is not a number. Powers are digits already.
   function encode(state, digits) {
-    const words = [HEAD, "d=" + state.day, "us=" + state.us.join("."), "def=" + state.def.join("."), "p=" + state.power + "/" + state.of.join("."), "m=" + state.master.join(".")];
+    const words = [HEAD, "d=" + state.day, "us=" + state.us.join("."), "def=" + state.def.join("."), "p=" + state.power + "/" + state.of.join("."), "m=" + packed(state)];
     for (const id of Object.keys(data.HEROES)) {
       const s = state.typed[id];
       if (!s || !(s.on || s.half || s.gear || STATS.some((k) => s[k]) || s.skills.some(Boolean))) continue;
