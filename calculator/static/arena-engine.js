@@ -2,7 +2,8 @@
 // Simplified 5v5 arena battle (heroes with their escorts) and lineup search. An estimate for comparing lineups, not the game's
 // published formula.
 // A lineup is an array of five fighters in slot order (see ASSUMPTIONS.targets).
-// fighter: { id, type, atk, def, hp, skills: [level, ...], gear: exclusive gear level 0-10 }; level 0 leaves a skill out.
+// fighter: { id, type, atk, def, hp, skills: [level, ...], gear: exclusive gear level 0-10, master: [hero, escort] Master Bonus levels };
+// level 0 leaves a skill out, and master may be missing.
 (function (root, factory) {
   const api = factory(typeof module === "object" && module.exports ? require("./arena-data.js") : root.ArenaData);
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -35,7 +36,8 @@
   }
   function compile(f) {
     const def = data.HEROES[f.id];
-    const c = { id: f.id, type: f.type, atk: f.atk, def: f.def, hp: f.hp, team: [], stats: [], conds: [], casts: [], struck: [], every: [], onhit: [], rescue: null };
+    const [up, escUp] = (f.master || [0, 0]).map((level) => 1 + level * data.MASTER);
+    const c = { id: f.id, type: f.type, atk: f.atk * up, def: f.def, hp: f.hp * up, escAtk: f.atk * escUp, escHp: f.hp * escUp, team: [], stats: [], conds: [], casts: [], struck: [], every: [], onhit: [], rescue: null };
     const list = def.skills.map((skill, i) => [skill, f.skills[i] || 0, i]);
     // Exclusive gear levels 1, 3, 5, 7, 9 raise the Conquest skill used here; 2, 4, 6, 8, 10 raise the Expedition skill.
     if (def.gear) list.push([def.gear, Math.ceil((f.gear || 0) / 2), 3]);
@@ -79,7 +81,7 @@
     }
     const K = A.defenseScale * theirs.reduce((s, c) => s + c.def, 0) / 5;
     const later = [], pending = [];
-    let now = 0, counterHits = 0, allHits = 0;
+    let now = 0;
 
     const up = (x) => x.hp > 0 || x.esc.n > 0;
     const cond = (u, name) => {  // Conditional bonuses: above or below a health share, or after the one-time rescue heal.
@@ -129,23 +131,17 @@
       return list;
     }
     function strike(u, x, power, onHero, onEscorts) {
-      const beats = BEATS[u.c.type] === x.c.type;
-      if (beats) power *= 1 + A.counter;
-      let dealt = 0;
+      if (BEATS[u.c.type] === x.c.type) power *= 1 + A.counter;
       if (onHero > 0 && x.hp > 0) {
-        dealt = onHero * power * (1 + (x.ampT > now ? x.amp : 0)) * Math.max(0, 1 - x.red) * K / (K + x.c.def * (1 + x.def + cond(x, "def")));
-        x.inDmg += dealt;
+        x.inDmg += onHero * power * (1 + (x.ampT > now ? x.amp : 0)) * Math.max(0, 1 - x.red) * K / (K + x.c.def * (1 + x.def + cond(x, "def")));
         for (let i = 0; i < x.stacks.length; i++) {
           const hits = onHero * x.c.struck[i].chance / 100;
           x.stacks[i].gain += random ? Math.floor(hits + random()) : hits;
         }
       }
       if (onEscorts > 0) {  // One hit removes at most one escort; the rest of a heavy hit is wasted.
-        const each = x.c.hp * part, lost = onEscorts * Math.min(1, power * K / (K + x.c.def * part) / each);
-        x.esc.lost += lost;
-        dealt += lost * each;
+        x.esc.lost += onEscorts * Math.min(1, power * K / (K + x.c.def * part) / (x.c.escHp * part));
       }
-      if (!u.side) { allHits += dealt; if (beats) counterHits += dealt; }
     }
     const crit = (u) => (!u.crit ? 1 : random ? (random() < u.crit ? A.critDamage : 1) : 1 + u.crit * (A.critDamage - 1));
     function harm(u, to, main, power, aim) {
@@ -231,7 +227,7 @@
           if (g.next <= EPS) {
             g.next += A.attackInterval;
             const x = target(u), odds = x && heroOdds(x);
-            if (x) strike(u, x, u.c.atk * part * Math.max(0, 1 + force(g)), g.n * odds, g.n * (1 - odds));
+            if (x) strike(u, x, u.c.escAtk * part * Math.max(0, 1 + force(g)), g.n * odds, g.n * (1 - odds));
           }
         }
         if (u.hp <= 0 || u.stun > now + EPS) continue;
@@ -296,64 +292,97 @@
     return {
       score: timeout ? A.timeoutScore : mineUp ? 1 : theirsUp ? 0 : 0.5, timeout, time: now,
       margin: left(teams[0]) - left(teams[1]), front: (front[0] + front[1]) / 2,
-      control: teams[0].reduce((s, x) => s + x.control, 0), counter: allHits ? counterHits / allHits : 0,
+      control: teams[0].reduce((s, x) => s + x.control, 0),
     };
   }
 
   // Win rate over random battles. The battles take the sets of assumptions in turn, so the result is their average and no single
   // unverified detail decides it; low and high show how far the sets disagree. assumptions: {...} uses one set with those changes.
+  // theirs: one lineup, or a list of lineups that are met equally often (byFoe: the win rate against each).
+  // defending: mine is the lineup being attacked, so running out of time counts as a win.
   const SETS = [{}, ...data.VARIANTS].map(assume);
+  const DEFENDING = SETS.map((A) => Object.assign({}, A, { timeoutScore: 1 - A.timeoutScore }));
+  const lineups = (theirs) => (Array.isArray(theirs[0]) ? theirs : [theirs]);
+  // About n battles per set of assumptions, spread evenly over the opponents.
+  const spread = (n, many) => Math.ceil(n / many) * many * SETS.length;
+  const ORDERS = (function permute(rest) {
+    return rest.length < 2 ? [rest] : rest.flatMap((x, i) => permute(rest.filter((_, j) => j !== i)).map((p) => [x, ...p]));
+  })([0, 1, 2, 3, 4]);
+  // Everyone can look at a defense before attacking it. So each attacking lineup keeps its rows but takes the left-right order that
+  // does best against this defense in an average battle.
+  const SHIFTS = ORDERS.filter((p) => p[0] < 2 && p[1] < 2);
+  function adapt(mine, foe) {
+    const tries = SHIFTS.map((p) => {
+      const team = p.map((i) => foe[i]), r = battle(mine, team, DEFENDING[0], null);
+      return { team, value: r.score + r.margin };
+    });
+    return tries.reduce((a, b) => (b.value < a.value ? b : a)).team;
+  }
   function evaluate(mine, theirs, options) {
-    const o = Object.assign({ runs: 25 * SETS.length, seed: 1, assumptions: null }, options);
-    const sets = o.assumptions ? [assume(o.assumptions)] : SETS, a = mine.map(compile), b = theirs.map(compile);
-    const sum = { win: 0, margin: 0, front: 0, control: 0, counter: 0, time: 0, timeout: 0 };
-    const wins = sets.map(() => 0), played = sets.map(() => 0);
+    const o = Object.assign({ runs: spread(50, lineups(theirs).length), seed: 500009, assumptions: null, defending: false }, options);
+    const sets = o.assumptions ? [assume(o.assumptions)] : o.defending ? DEFENDING : SETS;
+    const a = mine.map(compile), foes = lineups(theirs).map((team) => team.map(compile)).map((foe) => (o.defending ? adapt(a, foe) : foe));
+    const sum = { win: 0, margin: 0, front: 0, control: 0, time: 0, timeout: 0 };
+    const tally = (list) => list.map(() => ({ won: 0, of: 0 })), bySet = tally(sets), byFoe = tally(foes);
     for (let i = 0; i < o.runs; i++) {
-      const k = i % sets.length, r = battle(a, b, sets[k], rng(o.seed + i * 7919));
-      wins[k] += r.score;
-      played[k]++;
+      const k = i % sets.length, f = Math.floor(i / sets.length) % foes.length;
+      const r = battle(a, foes[f], sets[k], rng(o.seed + i * 7919));
+      for (const t of [bySet[k], byFoe[f]]) { t.won += r.score; t.of++; }
       sum.win += r.score;
-      for (const name of ["margin", "front", "control", "counter", "time"]) sum[name] += r[name];
+      for (const name of ["margin", "front", "control", "time"]) sum[name] += r[name];
       sum.timeout += r.timeout ? 1 : 0;
     }
     for (const name in sum) sum[name] /= o.runs;
-    const rates = wins.filter((_, k) => played[k]).map((w, k) => w / played[k]);
-    return Object.assign(sum, { rates, low: Math.min(...rates), high: Math.max(...rates) });
+    const share = (list) => list.filter((t) => t.of).map((t) => t.won / t.of), rates = share(bySet);
+    return Object.assign(sum, { rates, low: Math.min(...rates), high: Math.max(...rates), byFoe: share(byFoe) });
+  }
+  // The figures that a page shows for a lineup. near: the win rate against opponents 5% stronger and 5% weaker, because a small
+  // difference in development often decides a battle.
+  function assess(mine, theirs, defending) {
+    const foes = lineups(theirs), r = evaluate(mine, foes, { defending });
+    const at = (s) => evaluate(mine, foes.map((team) => team.map((f) => Object.assign({}, f, { atk: f.atk * s, def: f.def * s, hp: f.hp * s }))),
+      { defending, runs: spread(20, foes.length) }).win;
+    return Object.assign(r, { near: [Math.min(r.win, at(1.05)), Math.max(r.win, at(0.95))] });
   }
 
   function* combinations(n, k, start = 0, head = []) {
     if (head.length === k) { yield head; return; }
     for (let i = start; i <= n - (k - head.length); i++) yield* combinations(n, k, i + 1, head.concat(i));
   }
-  const ORDERS = (function permute(rest) {
-    return rest.length < 2 ? [rest] : rest.flatMap((x, i) => permute(rest.filter((_, j) => j !== i)).map((p) => [x, ...p]));
-  })([0, 1, 2, 3, 4]);
-
   // Search as a generator: it yields { phase, done, total } often enough for a page to stay responsive, and returns the ranking.
-  // options.lineup: hero ids in slot order that the player uses now. It always reaches the random battles, so option 1 is never
-  // worse than it; its own result comes back as current.
+  // options.lineup: hero ids in slot order that the player uses now. It always reaches the random battles, and it is option 1 when
+  // nothing has a higher win rate; its own result comes back as current. theirs and options.defending work as in evaluate().
   function* search(pool, theirs, options) {
-    const o = Object.assign({ keepSets: 40, keepOrders: 60, semis: 12, runs: 10 * SETS.length, finalRuns: 50 * SETS.length, top: 3, lineup: null }, options);
-    const foe = theirs.map(compile), units = pool.map(compile);
-    const quick = (idx, A = SETS[0]) => { const r = battle(idx.map((i) => units[i]), foe, A, null); return r.margin + r.score; };
-    const steady = (idx) => SETS.reduce((sum, A) => sum + quick(idx, A), 0) / SETS.length;
+    const foes = lineups(theirs).map((team) => team.map(compile)), many = foes.length;
+    // Several opponents cost more per lineup, so fewer lineups go on; every round still meets each opponent under every set.
+    const o = Object.assign({ keepSets: Math.max(12, Math.round(40 / many)), keepOrders: many > 1 ? 40 : 60, semis: 12, runs: spread(10, many),
+      top: 3, lineup: null, defending: false }, options);
+    const sets = o.defending ? DEFENDING : SETS, units = pool.map(compile);
+    const quick = (idx, A = sets[0], against = foes) => {
+      const mine = idx.map((i) => units[i]);
+      return against.reduce((sum, foe) => { const r = battle(mine, foe, A, null); return sum + r.margin + r.score; }, 0) / against.length;
+    };
+    // Every set of assumptions. With many opponents each set meets two of them in turn: that finds the same lineups much sooner.
+    const turn = sets.map((_, k) => (many < 3 ? foes : [foes[2 * k % many], foes[(2 * k + 1) % many]]));
+    const steady = (idx) => sets.reduce((sum, A, k) => sum + quick(idx, A, turn[k]), 0) / sets.length;
     const tank = units.map((c) => c.hp * c.def);
     const better = (a, b) => b.value - a.value || (a.idx.join() < b.idx.join() ? -1 : 1);
 
     // 1. Every hero set in one sensible order (sturdiest two in front, hardest hitter in the back middle).
-    const sets = [...combinations(units.length, 5)];
+    const groups = [...combinations(units.length, 5)], total = groups.length;
+    const first = foes.slice(0, Math.max(2, Math.floor(20000 / total)));  // Big pools meet only the first opponents here.
     let rows = [];
-    const total = sets.length;
     for (let n = 0; n < total; n++) {
-      const byTank = sets[n].slice().sort((a, b) => tank[b] - tank[a]);
+      const byTank = groups[n].slice().sort((a, b) => tank[b] - tank[a]);
       const back = byTank.slice(2).sort((a, b) => units[b].atk - units[a].atk);
       const idx = [byTank[1], byTank[0], back[1], back[0], back[2]];
-      rows.push({ idx, value: quick(idx) });
+      rows.push({ idx, value: quick(idx, sets[0], first) });
       if (n % 25 === 24) yield { phase: 1, done: n + 1, total };
     }
     // The best of these also try other front pairs, so a set is not dropped because of one unlucky order.
     rows.sort(better);
-    rows = rows.slice(0, o.keepSets * 10);
+    rows = rows.slice(0, o.keepSets * (many > 1 ? 5 : 10));
+    if (first.length < many) for (const row of rows) row.value = quick(row.idx);
     for (let n = 0; n < rows.length; n++) {
       const [a, b, c, d, e] = rows[n].idx;
       for (const idx of [[b, a, c, d, e], [a, c, b, d, e], [c, b, a, d, e], [a, e, c, d, b], [e, b, c, d, a]]) {
@@ -381,14 +410,16 @@
       current = list.find((f) => f.idx.join() === idx.join());
       if (!current) list.push(current = { idx, value: steady(idx) });
     }
-    const rank = (a, b) => b.result.win - a.result.win || b.result.margin - a.result.margin || better(a, b);
+    // Guides agree on two infantry in front, so such a lineup goes first where the win rates are closer than this model can tell.
+    const worth = (f) => f.result.win + (f.lineup[0].type === "inf" && f.lineup[1].type === "inf" ? 0.03 : 0);
+    const rank = (a, b) => worth(b) - worth(a) || b.result.margin - a.result.margin || better(a, b);
     const heroes = (f) => f.idx.slice().sort((a, b) => a - b).join();
-    const withOwn = (some) => (current && !some.includes(current) ? some.concat(current) : some);
-    const work = list.length * o.runs + (o.semis + 1) * 3 * o.runs + (o.top + 1) * o.finalRuns;
-    function* round(entries, runs, seed) {
+    const withOwn = (list) => (current && !list.includes(current) ? list.concat(current) : list);
+    const last = 2 * spread(50, many), work = list.length * o.runs + (o.semis + 1) * 3 * o.runs + (o.top + 1) * last;
+    function* round(entries, runs, seed) {           // Without a seed: the last round, with the figures to show.
       for (const f of entries) {
         f.lineup = f.idx.map((i) => pool[i]);
-        f.result = evaluate(f.lineup, theirs, { runs, seed });
+        f.result = seed ? evaluate(f.lineup, theirs, { defending: o.defending, runs, seed }) : assess(f.lineup, theirs, o.defending);
         done += runs;
         yield { phase: 3, done, total: work };
       }
@@ -400,9 +431,10 @@
     list = withOwn(list.filter((f) => (seen[heroes(f)] = (seen[heroes(f)] || 0) + 1) <= most).slice(0, o.semis));
     yield* round(list, 3 * o.runs, 250007);
     // Show different hero sets first; fall back to other orders when the pool has no more sets.
-    const first = list.filter((f, i) => list.findIndex((g) => heroes(g) === heroes(f)) === i);
-    let best = withOwn(first.concat(list.filter((f) => !first.includes(f))).slice(0, o.top));
-    yield* round(best, o.finalRuns, 500009);
+    const distinct = list.filter((f, i) => list.findIndex((g) => heroes(g) === heroes(f)) === i);
+    let best = withOwn(distinct.concat(list.filter((f) => !distinct.includes(f))).slice(0, o.top));
+    yield* round(best, last);
+    if (current && best.every((f) => f.result.win <= current.result.win)) best = [current, ...best.filter((f) => f !== current)];
     best = best.slice(0, o.top);
     const lead = best[0].result;
     // Unstable: the leader's win rate depends mostly on the assumptions, or another option clearly beats it under a third of them.
@@ -416,13 +448,30 @@
     for (;;) { const r = it.next(); if (r.done) return r.value; }
   }
 
-  // Unknown opponent stats: the hero's reference stats, developed like the player's own lineup and scaled by the two lineup powers.
-  function estimateStats(id, lineup, myPower, theirPower) {
-    const ratio = myPower > 0 && theirPower > 0 ? theirPower / myPower : 1;
-    return ["atk", "def", "hp"].map((k, i) => {
-      const growth = lineup.reduce((s, f) => s + f[k] / data.HEROES[f.id].stats[i], 0) / lineup.length;
-      return Math.round(data.HEROES[id].stats[i] * growth * ratio);
+  // What members leave blank. A hero's Attack, Defense and Health grow about equally, so one typed number gives the others from the
+  // base stats. A hero without any number is as developed as the member's best ones, or HALF as much when marked so (half: true).
+  // A missing skill level (null) follows from how far the hero is behind the second best one.
+  const STATS = ["atk", "def", "hp"], HALF = 0.75;
+  const mean = (list) => list.reduce((sum, v) => sum + v, 0) / list.length;
+  function growth(f) {
+    const typed = STATS.map((k, i) => (f[k] ? f[k] / data.HEROES[f.id].stats[i] : 0)).filter(Boolean);
+    return typed.length ? mean(typed) : 0;
+  }
+  function fill(fighters) {
+    const down = (a, b) => b - a, typed = fighters.map(growth).filter(Boolean).sort(down), usual = typed.length ? mean(typed.slice(0, 5)) : 1;
+    const grown = fighters.map((f) => growth(f) || usual * (f.half ? HALF : 1)), top = grown.slice().sort(down)[Math.min(1, grown.length - 1)];
+    return fighters.map((f, n) => {
+      const share = grown[n] / top, level = share > 0.83 ? 5 : share > 0.6 ? 3 : 2;
+      const stats = STATS.map((k, i) => [k, f[k] || Math.round(data.HEROES[f.id].stats[i] * grown[n])]);
+      return Object.assign({}, f, Object.fromEntries(stats), { skills: f.skills.map((v) => v ?? level) });
     });
   }
-  return { battle, compile, evaluate, SETS, search, recommend, estimateStats, assume, rng };
+  // The five best-developed heroes of a pool, whatever lineup is placed. pool: from fill().
+  const strongest = (pool) => pool.slice().sort((a, b) => growth(b) - growth(a)).slice(0, 5);
+  // Unknown opponent stats: the hero's base stats, developed like the player's own lineup and scaled by the two lineup powers.
+  function estimateStats(id, lineup, myPower, theirPower) {
+    const ratio = myPower > 0 && theirPower > 0 ? theirPower / myPower : 1;
+    return STATS.map((k, i) => Math.round(data.HEROES[id].stats[i] * mean(lineup.map((f) => f[k] / data.HEROES[f.id].stats[i])) * ratio));
+  }
+  return { battle, compile, evaluate, assess, SETS, search, recommend, fill, strongest, estimateStats, assume, rng };
 });

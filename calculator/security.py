@@ -21,7 +21,7 @@ TOOL_PAGES = {"/BearHuntPlanner": "bear.html", "/ArenaAssistant": "arena.html"}
 def public_paths(static):
     files = {"/", "/index.html", "/api/meta", *TOOL_PAGES}
     files.update("/static/" + name for name in ("style.css", "app.js", "model.js", "numbers.js", "i18n.js", "locales.js",
-                                            "home.js", "arena.css", "arena.js", "arena-data.js", "arena-engine.js"))
+                                            "home.js", "arena.css", "arena.js", "arena-data.js", "arena-engine.js", "arena-store.js"))
     files.update("/static/heroes/" + p.name for p in Path(static, "heroes").glob("*.png")
                  if p.name.isascii() and all(c.isalnum() or c in "_.-" for c in p.name))
     return files

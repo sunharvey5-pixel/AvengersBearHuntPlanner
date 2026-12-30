@@ -1,38 +1,90 @@
 /* Arena planner only; shared controls and colors come from style.css. */
 .arena { --pad: 22px; }
-.arintro { margin: 0; font-size: 1.05rem; font-weight: 700; }
-.apower { align-items: end; }
-.aresult > .callout { margin: 0; }
-.aresult:focus, #ar-trial:focus { outline: none; }
-.acard { min-width: 0; border: 1px dashed var(--line); border-radius: 12px; padding: 7px 8px; }
-.acard.on { grid-column: 1 / -1; border-style: solid; border-color: color-mix(in srgb, var(--tc) 40%, var(--line)); background: var(--surface); box-shadow: var(--shadow-sm); }
-.apick { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 53px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; font-size: .92rem; text-align: start; cursor: pointer; }
-.apick > span { min-width: 0; overflow-wrap: anywhere; }
-.apick img, .aslot img, .aface img, .anobody { width: 42px; height: 53px; border-radius: 8px; object-fit: cover; flex: none; }
-.acard:not(.on) .apick { color: var(--muted); font-weight: 500; }
-.acard:not(.on) img { filter: grayscale(1); opacity: .45; }
-.afields { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin-top: 8px; }
+.arintro { margin: 0 0 12px; font-size: 1.05rem; font-weight: 700; }
+.inf:is(.aslot, .ahero, .arow) { --tc: var(--inf); } .cav:is(.aslot, .ahero, .arow) { --tc: var(--cav); } .arc:is(.aslot, .ahero, .arow) { --tc: var(--arc); }
+/* The assumptions decide how far a result can be trusted, so the whole card is one large button. */
+.aassume { margin: 0 0 16px; border: 2px solid var(--warn-line); border-radius: 14px; background: var(--warn-bg); }
+.aassume > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 14px 16px; list-style: none; cursor: pointer; border-radius: 12px; }
+.aicon { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--warn-line); color: #241a00; font-size: 1.2rem; font-weight: 900; }
+.atext { flex: 1 1 240px; min-width: 0; font-size: .9rem; line-height: 1.5; }
+.atext b { display: block; font-size: 1.04rem; }
+.acall { flex: none; display: inline-flex; align-items: center; gap: 9px; padding: 10px 18px; border-radius: 999px; background: var(--accent); color: var(--accent-text); font-weight: 800; }
+.acall::after { content: ""; width: 7px; height: 7px; margin-top: -4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
+.aassume[open] .acall::after { margin-top: 4px; transform: rotate(-135deg); }
+.aassume > summary:hover .acall { background: var(--accent-strong); }
+.aassume[open] .acall span:first-child, .aassume:not([open]) .acall span:last-child { display: none; }
+/* Until the card was opened once, its button calls for attention a few times. */
+@media (prefers-reduced-motion: no-preference) { .aassume.fresh:not([open]) .acall { animation: acall 1.4s ease-in-out 1s 3; } }
+@keyframes acall { 50% { transform: scale(1.06); box-shadow: 0 0 0 9px var(--accent-soft); } }
+.arena .helplist li { margin-top: 6px; } .arena .helplist b { color: var(--text); }
+.aassume .helplist { margin: 0; padding: 4px 20px 16px 36px; color: var(--text); }
+[dir="rtl"] .aassume .helplist { padding: 4px 36px 16px 20px; }
+/* Attack or defend */
+.aseg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 16px; }
+.aseg button { min-width: 0; padding: 12px 14px; border: 2px solid var(--line); border-radius: 14px; background: var(--surface); color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.aseg b { display: block; font-size: 1.04rem; }
+.aseg span { display: block; font-size: .84rem; line-height: 1.4; color: var(--muted); }
+.aseg button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.atips { margin: -4px 0 16px; }
+/* A lineup: the formation and the portraits to fill it from. */
+.aside { display: grid; gap: 12px; margin-top: 12px; }
+.aside .aboard { margin: 0; }
+.ahint { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; font-weight: 700; font-size: .92rem; }
+.apicker { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 6px; }
+.ahero { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 4px 1px; border: 2px solid transparent; border-bottom: 3px solid var(--tc); border-radius: 10px; background: var(--surface-2); color: inherit; font: inherit; font-size: .68rem; line-height: 1.2; cursor: pointer; }
+.ahero span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.ahero.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 800; }
+.ahero.extra { border-color: var(--line-strong); border-style: dashed; border-bottom: 3px solid var(--tc); }
+.ahero small { position: absolute; top: -5px; inset-inline-end: -3px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--accent-text); font-size: .64rem; font-weight: 800; line-height: 1.5; }
+.ahero.extra small { background: var(--muted); color: var(--surface); }
+.aslot img, .ahero img, .arow > img, .anobody { width: 42px; height: 53px; border-radius: 8px; object-fit: cover; flex: none; }
+.anobody { display: grid; place-items: center; border: 1px dashed var(--line-strong); color: var(--muted); font-size: 1.3rem; }
+@media (min-width: 900px) { .aside { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); align-items: start; } .ahint { grid-column: 1 / -1; } }
+/* Numbers: one line per hero, the rest behind "more". */
+.arows { display: grid; gap: 8px; margin: 12px 0; }
+@media (min-width: 900px) { .arows { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+.arow { display: grid; grid-template-columns: 42px minmax(0, 1fr) minmax(0, 130px); align-items: center; gap: 4px 10px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-inline-start: 4px solid var(--tc); border-radius: 12px; background: var(--surface-2); }
+.awho { min-width: 0; font-size: .92rem; line-height: 1.35; overflow-wrap: anywhere; }
+.awho b, .awho small { display: block; } .awho small { color: var(--muted); font-size: .78rem; }
+.arow label { display: flex; flex-direction: column; justify-content: space-between; gap: 3px; min-width: 0; font-size: .78rem; color: var(--muted); overflow-wrap: anywhere; }
+:is(.arow, .aversus) :is(input, select) { min-width: 0; padding: 6px 8px; min-height: 40px; }
+:is(.arow, .aversus) select { padding-inline-end: 22px; background-position: right 7px center; }
+[dir="rtl"] :is(.arow, .aversus) select { padding: 6px 8px 6px 22px; background-position: left 7px center; }
+.arow details { grid-column: 1 / -1; }
+.arow summary { padding: 4px 0 !important; font-size: .84rem !important; }
+.afields { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; padding-bottom: 6px; }
 .afields .awide { grid-column: span 2; }
-.afields label { display: flex; flex-direction: column; justify-content: space-between; gap: 3px; min-width: 0; font-size: .78rem; color: var(--muted); overflow-wrap: anywhere; }
-.afields input:not([type]), .afields select { padding: 6px 8px; min-height: 40px; }
-.afields select { padding-inline-end: 22px; background-position: right 7px center; }
-[dir="rtl"] .afields select { padding: 6px 8px 6px 22px; background-position: left 7px center; }
-.abulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 12px; font-size: .9rem; font-weight: 700; }
-.abulk select { width: 110px; }
-/* Slot positions never mirror: left stays left in Arabic too. */
-.aform { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: start; gap: 10px; margin: 12px 0 16px; direction: ltr; }
-.abox { grid-column: span 2; min-width: 0; padding: 10px; border: 1px solid var(--line); border-bottom: 3px solid var(--tc, var(--line)); border-radius: 12px; background: var(--surface-2); }
-.abox.front { grid-column: span 3; }
-[dir="rtl"] .abox { direction: rtl; }
-.abox > label { display: block; font-weight: 700; font-size: .88rem; margin-bottom: 5px; }
-.abox summary { font-size: .84rem !important; }
-.aface { display: flex; align-items: center; gap: 9px; }
-.aface select { flex: 1; min-width: 0; }
-.anobody { border: 1px dashed var(--line-strong); }
-#ar-bench .herocount { margin: 0; margin-inline-start: 8px; color: var(--muted); }
+.agrade { display: inline-block; margin-top: 3px; padding: 3px 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: inherit; font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; }
+.agrade[hidden] { display: none; }
+/* The opponent's figures next to the member's own. */
+.aversus { display: grid; grid-template-columns: minmax(0, 1.1fr) repeat(2, minmax(0, 1fr)); align-items: center; gap: 8px 10px; max-width: 560px; margin-top: 14px; font-size: .88rem; }
+@media (max-width: 520px) { .aversus { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; } .aversus > span { grid-column: 1 / -1; margin-top: 4px; } .aversus > span:first-child { display: none; } }
+.asave { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 10px; font-size: .88rem; }
+.asave .help { margin: 0; }
+.apaste { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.apaste[hidden] { display: none; }
+.apaste label { flex: 1 1 100%; font-weight: 700; } .apaste input { flex: 1 1 200px; min-width: 0; }
+/* Whole lineups as small portraits. Slot positions never mirror: left stays left in Arabic too. */
+.achips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; }
+.achips .help { flex: 1 1 100%; margin: 0; }
+.achip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: 11px; background: var(--surface); color: inherit; font: inherit; font-size: .84rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+button.achip { cursor: pointer; } button.achip:hover { border-color: var(--accent); }
+.amini { display: inline-flex; gap: 2px; direction: ltr; }
+.amini img { width: 25px; height: 32px; border-radius: 6px; object-fit: cover; }
+.amini img:nth-child(3) { margin-inline-start: 5px; }
+.adrop { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-3); color: inherit; font: inherit; line-height: 1; cursor: pointer; }
+/* Results */
 .aresult { display: grid; gap: 14px; margin: 18px 0; }
 /* Wide screens show the own lineup next to option 1. */
-@media (min-width: 900px) { .aresult { grid-template-columns: repeat(2, minmax(0, 1fr)); } .aresult > .callout { grid-column: 1 / -1; } }
+@media (min-width: 900px) { .aresult { grid-template-columns: repeat(2, minmax(0, 1fr)); } .aresult > .callout, .aanswer { grid-column: 1 / -1; } }
+.aresult > .callout { margin: 0; }
+/* The answer, and next to it the way to the assumptions. */
+.aanswer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 16px 18px; border: 2px solid var(--mood, var(--line-strong)); border-radius: 14px; background: var(--surface); }
+.aanswer.yes { --mood: var(--up); } .aanswer.no { --mood: var(--down); } .aanswer:is(.lean, .risk) { --mood: var(--warn-line); }
+.aanswer p { flex: 1 1 260px; margin: 0; font-size: 1.04rem; font-weight: 700; line-height: 1.55; }
+.aanswer .acall { border: 0; font: inherit; font-size: .9rem; font-weight: 800; cursor: pointer; }
+.aanswer .acall::after { content: none; }
+.aresult:focus, #ar-trial:focus { outline: none; }
 .aplan { padding: 18px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); min-width: 0; }
 .aplan.first { border: 2px solid var(--accent); }
 .aplan h3 { margin: 0; font-size: 1.05rem; }
@@ -43,7 +95,6 @@
 .aboard { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; max-width: 480px; margin: 12px 0; direction: ltr; }
 .aslot { grid-column: span 2; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 8px 4px; border: 1px solid var(--line); border-bottom: 3px solid var(--tc, var(--line)); border-radius: 11px; background: var(--surface-2); color: inherit; font: inherit; text-align: center; }
 .aslot.s0 { grid-column: 2 / span 2; } .aslot.s1 { grid-column: 4 / span 2; }
-.inf:is(.aslot, .abox) { --tc: var(--inf); } .cav:is(.aslot, .abox) { --tc: var(--cav); } .arc:is(.aslot, .abox) { --tc: var(--arc); }
 .aslot b { font-size: .86rem; line-height: 1.25; overflow-wrap: anywhere; max-width: 100%; }
 .aslot small { color: var(--muted); font-size: .74rem; }
 button.aslot { cursor: pointer; }
@@ -53,9 +104,8 @@ button.aslot[aria-pressed="true"] { outline: 3px solid var(--accent); }
 .aswap { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 12px; }
 .aswap label { font-size: .8rem; color: var(--muted); }
 #ar-bar { flex: 1 1 80px; min-width: 60px; accent-color: var(--accent); }
-.aassume { margin: 8px 0 32px; }
 @media (max-width: 640px) {
   .arena { --pad: 16px; }
-  .abox, .abox.front { grid-column: 1 / -1; }
   .aplan { padding: 14px; }
+  .acall { flex: 1 1 100%; justify-content: center; }
 }

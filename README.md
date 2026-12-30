@@ -1,6 +1,6 @@
 # AvengersVersatileTool
 
-Planning tools for Kingshot alliances: **BearHuntPlanner** for bear-hunt marches and **ArenaAssistant** for arena lineups, each on its own page, linked from a directory page. ArenaAssistant compares your arena lineup with better heroes and positions against an opponent (a simplified simulation, not yet checked against real battles). For the bear hunt, enter troop counts, heroes, and march settings to generate recommended allocations, copy a plan, and explore changes in the What-if simulator.
+Planning tools for Kingshot alliances: **BearHuntPlanner** for bear-hunt marches and **ArenaAssistant** for arena lineups, each on its own page, linked from a directory page. ArenaAssistant finds better heroes and positions against an arena opponent, and a defense that is harder to beat (a simplified simulation, not yet checked against real battles). For the bear hunt, enter troop counts, heroes, and march settings to generate recommended allocations, copy a plan, and explore changes in the What-if simulator.
 
 The member interface supports **English, Chinese (Simplified and Traditional), Spanish, Indonesian, German, Russian, Japanese, Korean, Portuguese, and Arabic**. Documentation, administrator tools, and developer comments use English. Chinese localization data remains available for Chinese-speaking members.
 
@@ -53,7 +53,7 @@ cd calculator
 python3 -m unittest discover -s tests
 ```
 
-The suite contains 76 tests covering allocation, stat conversion, localization, numeric input, save codes, persistence, and security boundaries.
+The suite contains 134 tests covering allocation, the arena simulation, stat conversion, localization, numeric input, save codes, persistence, and security boundaries.
 
 ## Repository layout
 

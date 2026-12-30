@@ -73,7 +73,7 @@ class TestSecurity(unittest.TestCase):
         self.assertEqual(self.call("GET", "/api/admin/summary", headers={"X-Admin-Token": server.ADMIN_TOKEN})[0], 200)
 
     def test_public_member_routes_still_work(self):
-        for path in ("/", "/BearHuntPlanner", "/ArenaAssistant", "/ArenaAssistant?lang=en", "/static/home.js", "/static/arena.css", "/static/arena.js", "/static/arena-data.js", "/static/arena-engine.js"):
+        for path in ("/", "/BearHuntPlanner", "/ArenaAssistant", "/ArenaAssistant?lang=en", "/static/home.js", "/static/arena.css", "/static/arena.js", "/static/arena-data.js", "/static/arena-engine.js", "/static/arena-store.js"):
             self.assertEqual(self.call("GET", path, headers=self.gateway_headers())[0], 200, path)
         body = json.dumps({"text": "Security acceptance test", "lang": "en"})
         self.assertEqual(self.call("POST", "/api/feedback", body, self.gateway_headers())[0], 200)

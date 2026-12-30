@@ -2,8 +2,8 @@
 // Directory page: links to the two tools and keeps the chosen language.
 (function () {
   const T = {
-    zh: { home_bear: "安排打熊每一队的兵力和英雄", ar_sub: "针对对手的阵型，估算哪套阵容和站位更好", language: "语言" },
-    en: { home_bear: "Plan troops and heroes for every bear hunt march", ar_sub: "Estimate which heroes and positions work best against an opponent", language: "Language" },
+    zh: { home_bear: "安排打熊每一队的兵力和英雄", ar_sub: "算出打对手该用哪套阵容，也能推荐防守阵容", language: "语言" },
+    en: { home_bear: "Plan troops and heroes for every bear hunt march", ar_sub: "Find the best lineup against an opponent, and a defense that is harder to beat", language: "Language" },
   };
 
   const I18N = window.BearI18n;

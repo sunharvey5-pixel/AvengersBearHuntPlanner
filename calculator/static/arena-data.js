@@ -18,7 +18,8 @@
     cooldown: [8, 6, 6, 10],  // Skill 1, 2, 3 and exclusive-gear skill, when the source gives no interval.
     firstCast: 0.5,       // The first cast comes after this share of the cooldown.
     cooldownScale: 1,
-    counter: 0.10,        // Infantry > Cavalry > Archers > Infantry (kingshotguides.com arena guide).
+    counter: 0,           // Extra damage for Infantry > Cavalry > Archers > Infantry. The official arena FAQ says that no troop type has
+                          // an advantage (Kingshot_JP on X, 2025-08-02); fan guides say +10%, so that is one of the variants.
     critDamage: 1.5,
     defenseScale: 1,      // Damage taken = K / (K + Defense), K = defenseScale * average Defense of the opposing lineup.
     // Every hero brings escorts: 2 at low hero levels, 10 from level 70. Each has a third of the hero's Attack, Defense and Health;
@@ -27,16 +28,21 @@
     escortShare: 1 / 3,
     singleHit: "random",  // What a single-target attack reaches in a squad: "random" (any unit left), "escorts" first or "hero" first.
     spill: 0.3,           // Share of an area skill that also reaches the other squads in the target's row.
-    // Slots, seen from the owner's side: 0 front left, 1 front right, 2 back left, 3 back middle, 4 back right.
-    // Front right starts under attack from three enemies and front left from two (Fandom wiki search excerpts); the back row falls
-    // right to left (the same excerpts and guides for Whiteout Survival, the sister game with the same arena).
-    targets: [[1, 0, 4, 3, 2], [0, 1, 4, 3, 2], [1, 0, 4, 3, 2], [1, 0, 4, 3, 2], [0, 1, 4, 3, 2]],
+    // Slots: 0 front left, 1 front right, 2 back left, 3 back middle, 4 back right, on both sides as one player sees the battle.
+    // Front left and back left open on the enemy front left, the other three on the enemy front right (Conquest Lab, targeting guide,
+    // 2026-07-16; Fandom wiki excerpts agree that front right faces three). The back row falls right to left (the same excerpts, and
+    // Conquest Lab for skills that aim at the back row); basic attacks take whoever is closest, which positions alone do not tell.
+    targets: [[0, 1, 4, 3, 2], [1, 0, 4, 3, 2], [0, 1, 4, 3, 2], [1, 0, 4, 3, 2], [1, 0, 4, 3, 2]],
   };
+  // Master Bonus: two Roman skills, level 0-10, for heroes and for escorts. Each level adds this share of Attack and Health in the
+  // arena. The opponent's Defensive Lineup window shows both levels; lineup Power leaves them out (kingshotoptimizer.com).
+  const MASTER = 0.02;
   // Changed one at a time to show how much a result depends on the assumptions.
-  const mirrored = [[1, 0, 2, 3, 4], [0, 1, 2, 3, 4], [1, 0, 2, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4]];
+  const facing = [[1, 0, 4, 3, 2], [0, 1, 4, 3, 2], [1, 0, 4, 3, 2], [1, 0, 4, 3, 2], [0, 1, 4, 3, 2]];  // Each side's left faces the other's right.
+  const leftFirst = ASSUMPTIONS.targets.map(([a, b]) => [a, b, 2, 3, 4]);                               // The back row falls left to right.
   const VARIANTS = [
-    { targets: mirrored }, { cooldownScale: 0.7 }, { cooldownScale: 1.4 }, { defenseScale: 0.5 }, { defenseScale: 2 },
-    { singleHit: "escorts" }, { singleHit: "hero" }, { spill: 1 },
+    { targets: facing }, { targets: leftFirst }, { cooldownScale: 0.7 }, { cooldownScale: 1.4 }, { defenseScale: 0.5 }, { defenseScale: 2 },
+    { singleHit: "escorts" }, { singleHit: "hero" }, { spill: 1 }, { counter: 0.10 },
   ];
 
   // Level tables hold Lv1-Lv5 percentages; for gear that is the Conquest skill level, reached at gear level 1, 3, 5, 7, 9.
@@ -165,5 +171,17 @@
       active("Target Lock", { a: up30 }, [{ t: "mark", v: "a" }], { with: 0 }),
     ] },
   };
-  return { ASSUMPTIONS, VARIANTS, HEROES, verified: false, source: "https://kingshotguide.com/heroes" };
+  // Lineups that guides recommend for generation 2 and 3 kingdoms, front row first. Guides name the rows but rarely left and right,
+  // so the order inside a row is the one in which each guide lists the heroes.
+  const COMMON = [
+    "eric amadeus petra jaeger marlin",   // kingshotmastery.com arena guide, generation 3, high spender
+    "amadeus eric petra marlin hilde",    // a real defense at 1,191 points in the official wiki's screenshot (heroes read off the portraits)
+    "zoe eric petra marlin jaeger",       // kingshotmastery.com, generation 3, low spender
+    "howard zoe petra marlin jabel",      // kingshotmastery.com and u7buy.com, generation 3, free to play
+    "petra howard zoe jabel jaeger",      // game-inform.com/king134, generation 3, free to play
+    "howard helga marlin jabel jaeger",   // game-inform.com/king134, generation 3, spender
+    "amadeus helga saul marlin jabel",    // kingshotmastery.com, generation 2, high spender
+    "howard zoe marlin jabel chenko",     // kingshotmastery.com, generation 2, free to play
+  ].map((ids) => ids.split(" "));
+  return { ASSUMPTIONS, VARIANTS, MASTER, COMMON, HEROES, verified: false, source: "https://kingshotguide.com/heroes" };
 });

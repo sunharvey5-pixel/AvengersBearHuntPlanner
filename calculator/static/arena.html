@@ -13,6 +13,7 @@
 <script src="/static/numbers.js" defer></script>
 <script src="/static/arena-data.js" defer></script>
 <script src="/static/arena-engine.js" defer></script>
+<script src="/static/arena-store.js" defer></script>
 <script src="/static/arena.js" defer></script>
 </head>
 <body class="member arena">
@@ -45,47 +46,73 @@
 
 <main class="shell" id="main">
   <p class="arintro" data-ar-i18n="ar_sub"></p>
-  <p class="callout warn" data-ar-i18n="ar_note"></p>
+  <details class="aassume" id="ar-assume">
+    <summary>
+      <span class="aicon" aria-hidden="true">!</span>
+      <span class="atext"><b data-ar-i18n="ar_note_title"></b><span data-ar-i18n="ar_note"></span></span>
+      <span class="acall"><span data-ar-i18n="ar_assume"></span><span data-ar-i18n="ar_hide"></span></span>
+    </summary>
+    <ul class="helplist" id="ar-assumeList"></ul>
+  </details>
   <p class="callout warn" id="ar-loadErr" role="alert" hidden></p>
   <form id="ar-form" novalidate>
+    <div class="aseg" id="ar-modes" role="group"></div>
+    <details class="more atips">
+      <summary id="ar-tipTitle"></summary>
+      <ul class="helplist" id="ar-tipList"></ul>
+    </details>
     <section class="sec" aria-labelledby="ar-h-mine">
-      <h2 class="sectitle" id="ar-h-mine" data-ar-i18n="ar_mine">My lineup</h2>
+      <h2 class="sectitle" id="ar-h-mine"></h2>
       <p class="help" data-ar-i18n="ar_mine_hint"></p>
-      <div class="abulk">
-        <label for="ar-bulk" data-ar-i18n="ar_bulk"></label>
-        <select id="ar-bulk"></select>
-        <button type="button" class="btn small" id="ar-bulkGo" data-ar-i18n="ar_apply"></button>
+      <div id="ar-us" class="aside"></div>
+      <details class="more" id="ar-numbers">
+        <summary data-ar-i18n="ar_numbers"></summary>
+        <p class="help" data-ar-i18n="ar_numbers_hint"></p>
+        <div id="ar-usRows" class="arows"></div>
+      </details>
+      <div class="asave">
+        <span class="help" id="ar-saved" role="status"></span>
+        <button type="button" class="linkbtn" id="ar-export" data-ar-i18n="ar_export"></button>
+        <button type="button" class="linkbtn" id="ar-import" data-ar-i18n="ar_import"></button>
+        <button type="button" class="linkbtn danger" id="ar-clear" data-ar-i18n="ar_clear"></button>
+        <div class="apaste" id="ar-pasteBox" hidden>
+          <label for="ar-paste" data-ar-i18n="ar_paste"></label>
+          <input id="ar-paste" autocomplete="off" spellcheck="false">
+          <button type="button" class="btn small" id="ar-pasteGo" data-ar-i18n="ar_paste_go"></button>
+        </div>
       </div>
-      <div id="ar-us" class="aform"></div>
-      <details class="more" id="ar-bench">
-        <summary><span data-ar-i18n="ar_bench"></span><span class="herocount" id="ar-benchCount"></span></summary>
-        <p class="help" data-ar-i18n="ar_bench_hint"></p>
-        <div id="ar-benchList" class="herogroups"></div>
+    </section>
+    <section class="sec" id="ar-attackBox" aria-labelledby="ar-h-foe">
+      <h2 class="sectitle" id="ar-h-foe" data-ar-i18n="ar_foe"></h2>
+      <p class="help" data-ar-i18n="ar_foe_hint"></p>
+      <div id="ar-quick"></div>
+      <div id="ar-foe" class="aside"></div>
+      <div id="ar-versus" class="aversus"></div>
+      <p class="help" data-ar-i18n="ar_versus_hint"></p>
+      <details class="more" id="ar-foeNumbers">
+        <summary data-ar-i18n="ar_details"></summary>
+        <div id="ar-foeRows" class="arows"></div>
       </details>
     </section>
-    <section class="sec" aria-labelledby="ar-h-foe">
-      <h2 class="sectitle" id="ar-h-foe" data-ar-i18n="ar_foe">Opponent lineup</h2>
-      <p class="help" data-ar-i18n="ar_foe_hint"></p>
-      <div id="ar-foe" class="aform"></div>
-      <div class="grid two apower">
-        <div class="fld"><label for="ar-myPower" data-ar-i18n="ar_mypower"></label><input id="ar-myPower" inputmode="numeric" autocomplete="off" aria-describedby="ar-powerHint"></div>
-        <div class="fld"><label for="ar-foePower" data-ar-i18n="ar_foepower"></label><input id="ar-foePower" inputmode="numeric" autocomplete="off" aria-describedby="ar-powerHint"></div>
-      </div>
-      <p class="help" id="ar-powerHint" data-ar-i18n="ar_est_hint"></p>
+    <section class="sec" id="ar-defendBox" aria-labelledby="ar-h-raid" hidden>
+      <h2 class="sectitle" id="ar-h-raid" data-ar-i18n="ar_raid"></h2>
+      <p class="help" data-ar-i18n="ar_raid_hint"></p>
+      <div id="ar-raiders"></div>
+      <details class="more" id="ar-beaten">
+        <summary data-ar-i18n="ar_beaten"></summary>
+        <p class="help" data-ar-i18n="ar_beaten_hint"></p>
+        <div id="ar-beat" class="aside"></div>
+      </details>
     </section>
     <div class="errsum" id="ar-errs" tabindex="-1" role="alert" hidden><ul id="ar-errList"></ul></div>
     <div class="submitbar">
       <progress id="ar-bar" max="100" value="0" hidden></progress>
       <p class="sbstatus" id="ar-status" role="status" hidden></p>
       <button type="button" class="btn" id="ar-cancel" data-ar-i18n="ar_cancel" hidden></button>
-      <button type="submit" class="btn primary big" id="ar-go" data-ar-i18n="ar_run"></button>
+      <button type="submit" class="btn primary big" id="ar-go"></button>
     </div>
   </form>
   <section id="ar-result" class="aresult" tabindex="-1" hidden></section>
-  <details class="more aassume">
-    <summary data-ar-i18n="ar_assume"></summary>
-    <ul class="helplist" id="ar-assumeList"></ul>
-  </details>
 </main>
 </body>
 </html>
