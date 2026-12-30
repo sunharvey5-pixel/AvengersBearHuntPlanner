@@ -623,6 +623,8 @@ class Handler(BaseHTTPRequestHandler):
         p = url.path
         if p in ("/", "/index.html"):
             return self.send_static("index.html")
+        if p in security.TOOL_PAGES:
+            return self.send_static(security.TOOL_PAGES[p])
         if p in ("/admin", "/admin/"):
             return self.send_static("admin.html")
         if p.startswith("/static/"):

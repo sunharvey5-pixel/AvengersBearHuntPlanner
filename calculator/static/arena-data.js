@@ -1,7 +1,9 @@
 "use strict";
 // Arena hero data and every modeling assumption. Hero names, types and portraits come from heroes.json through /api/meta.
-// Source: kingshotguide.com/heroes/<id> (Amane is listed there as "mikoto"), read on 2026-12-30. It is a fan site: nothing here
-// has been checked in-game yet, so every skill counts as unverified. The site lists no cooldowns and few targeting rules.
+// Sources: kingshotguide.com/heroes/<id> (Amane is listed there as "mikoto") for skill levels, compared on 2026-12-30 with the base
+// stats and level 5 skills at kingshot.net/heroes/<id>. Where they differ, kingshot.net is used: a third site
+// (kingshotoptimizer.com) agrees with it on every difference checked there, and so does the Chinese skill text. These are fan sites:
+// nothing here has been checked in-game yet, so every skill counts as unverified. None lists cooldowns, and targeting rules are scarce.
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -19,22 +21,32 @@
     counter: 0.10,        // Infantry > Cavalry > Archers > Infantry (kingshotguides.com arena guide).
     critDamage: 1.5,
     defenseScale: 1,      // Damage taken = K / (K + Defense), K = defenseScale * average Defense of the opposing lineup.
+    // Every hero brings escorts: 2 at low hero levels, 10 from level 70. Each has a third of the hero's Attack, Defense and Health;
+    // hero gear and exclusive gear keep the same ratio, so the hero screen is enough to work them out.
+    escorts: 10,
+    escortShare: 1 / 3,
+    singleHit: "random",  // What a single-target attack reaches in a squad: "random" (any unit left), "escorts" first or "hero" first.
+    spill: 0.3,           // Share of an area skill that also reaches the other squads in the target's row.
     // Slots, seen from the owner's side: 0 front left, 1 front right, 2 back left, 3 back middle, 4 back right.
-    // Front right starts under attack from three enemies and front left from two; the back row falls right to left
-    // (Fandom wiki search excerpts only; the viewpoint of left/right is unconfirmed).
+    // Front right starts under attack from three enemies and front left from two (Fandom wiki search excerpts); the back row falls
+    // right to left (the same excerpts and guides for Whiteout Survival, the sister game with the same arena).
     targets: [[1, 0, 4, 3, 2], [0, 1, 4, 3, 2], [1, 0, 4, 3, 2], [1, 0, 4, 3, 2], [0, 1, 4, 3, 2]],
   };
   // Changed one at a time to show how much a result depends on the assumptions.
   const mirrored = [[1, 0, 2, 3, 4], [0, 1, 2, 3, 4], [1, 0, 2, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4]];
   const VARIANTS = [
     { targets: mirrored }, { cooldownScale: 0.7 }, { cooldownScale: 1.4 }, { defenseScale: 0.5 }, { defenseScale: 2 },
+    { singleHit: "escorts" }, { singleHit: "hero" }, { spill: 1 },
   ];
 
-  // Level tables hold Lv1-Lv5 percentages. An effect value is a number or the name of a level table.
+  // Level tables hold Lv1-Lv5 percentages; for gear that is the Conquest skill level, reached at gear level 1, 3, 5, 7, 9.
+  // An effect value is a number or the name of a level table.
   // Active effects: dmg, stun, silence, amp (target takes more damage), slow, weaken (target Attack), heal, buff, either.
-  // Enemy targets: one, area (target plus its row), splash (the rest of its row), all. Ally targets: self, weakest, allies.
+  // Enemy targets: one (a hero or an escort), area (the target's whole squad, partly its row), splash (area without the target), all.
+  // Ally targets: self, weakest, allies. Heals and stats reach heroes only; a buff also reaches their escorts.
   // Passive effects: stat, rescue (one-time heal), struck (stacks when hit), every (each N basic attacks), onhit (each basic attack).
-  // with: n casts the skill together with skill n. guess lists details that the source leaves open and that were filled in here.
+  // with: n casts the skill together with skill n; mark adds a share of that skill's damage to its main target.
+  // guess lists details that the source leaves open and that were filled in here.
   const D = (v, to, more) => Object.assign({ t: "dmg", v, to }, more);
   const stat = (name, v, more) => ({ t: "stat", stat: name, v, to: "self", ...more });
   const active = (name, lv, effects, more) => ({ name, lv, active: true, effects, ...more });
@@ -55,14 +67,14 @@
     amadeus: { stats: [2128, 2220, 41624], skills: [
       active("Combo Slash", { d: [160, 176, 192, 208, 224] }, [D("d", "area", { hits: 3, every: 0.5 })], { guess: "launch time not modeled" }),
       passive("Arcane Swordship", { d: [15, 17, 19, 21, 23] }, [{ t: "onhit", effect: D("d", "area") }]),
-      passive("Onslaught", { a: [16, 24, 32, 40, 48] }, [stat("atk", "a", { below: 50 })]),
+      passive("Onslaught", { a: [16, 24, 32, 40, 48] }, [stat("atk", "a", { above: 50 })]),
     ], gear: passive("Double Parry", { r: up30 }, [stat("red", "r")]) },
     eric: { stats: [2554, 3330, 49950], skills: [
       active("Ground Shock", { d: [120, 132, 144, 156, 168] }, [D("d", "one"), { t: "slow", v: 50, s: 4, to: "one" }]),
       passive("Veterancy", { c: [8, 10, 12, 14, 16] }, [{ t: "struck", stat: "def", v: 20, chance: "c", s: 2, max: 5 }]),
       active("Hammer of Justice", { d: [80, 88, 96, 104, 112] }, [D("d", "area"), { t: "stun", s: 1, chance: 30, to: "area" }]),
     ], gear: passive("Blessed Hammer", { d: up30 }, [stat("dmg", "d")]) },
-    howard: { stats: [2220, 2157, 12942], skills: [
+    howard: { stats: [1361, 2220, 26640], skills: [
       active("Shielded Strike", { d: [200, 220, 240, 260, 280] }, [D("d", "area")]),
       passive("Joint Defense", { f: [5, 7.5, 10, 12.5, 15] }, [stat("def", "f", { to: "allies" })]),
       passive("Shield Block", { r: up30 }, [stat("red", "r")]),
@@ -90,20 +102,20 @@
         { t: "either", p: 50, a: { t: "weaken", v: 20, s: 2, to: "one" }, b: { t: "stun", s: 1.5, to: "one" } }], { guess: "even odds" }),
       active("Change of Fate", { d: [50, 55, 60, 65, 70] }, [D("d", "one", { lo: 5, hi: 600 })], { guess: "uniform roll" }),
       active("Turn Card", { h: [100, 110, 120, 130, 140] }, [{ t: "heal", v: "h", to: "weakest", lo: 5, hi: 400 }], { guess: "uniform roll; weakest ally" }),
-    ], gear: passive("Weighted Deck", { l: [30, 60, 90, 120, 150] }, [stat("luck", "l")], { guess: "adds to the upper roll limit" }) },
-    chenko: { stats: [2073, 2304, 13824], skills: [
+    ], gear: passive("Weighted Deck", { l: [30, 60, 90, 120, 150] }, [stat("luck", "l")], { guess: "both roll limits rise by these percentage points" }) },
+    chenko: { stats: [1776, 2220, 17760], skills: [
       active("Burst Fire", { d: [55, 60, 65, 70, 75] }, [D("d", "area", { hits: 4, every: 0.5 })]),
       passive("Defense Upgrade", { f: [25, 37.5, 50, 62.5, 70] }, [stat("def", "f")]),
       passive("Weapon Upgrade", { a: up24 }, [stat("atk", "a")]),
     ] },
-    fahd: { stats: [2220, 2157, 12942], skills: [
+    fahd: { stats: [1776, 2220, 17760], skills: [
       active("Sandstorm", { w: [1, 2, 3, 4, 5] }, [{ t: "weaken", v: "w", s: 2, to: "all" }]),
       active("Eagle Wings", { a: [15, 20, 25, 30, 35] }, [{ t: "buff", stat: "atk", v: "a", s: 2, to: "allies" }], { with: 0, guess: "nearby = whole team" }),
       passive("Dune General", { s: spd30 }, [stat("spd", "s")]),
     ] },
-    gordon: { stats: [2157, 2220, 13320], skills: [
+    gordon: { stats: [1776, 2220, 17760], skills: [
       active("BBQ Feast", { h: [200, 220, 240, 260, 280], a: [5, 5.5, 6, 6.5, 7] },
-        [{ t: "heal", v: "h", to: "allies" }, { t: "buff", stat: "atk", v: "a", s: 4, to: "allies" }]),
+        [{ t: "heal", v: "h", to: "allies" }, { t: "buff", stat: "atk", v: "a", s: 4, to: "allies" }], { guess: "escorts get the buff but no healing" }),
       passive("Culinary Chaos", { r: up30 }, [stat("red", "r")]),
       active("Emergency Snack", { h: [50, 55, 60, 65, 70] }, [{ t: "heal", v: "h", to: "self" }], { cd: 5 }),
     ] },
@@ -132,25 +144,25 @@
       active("Fire Sigil", { d: [150, 165, 180, 195, 210] }, [D("d", "one")]),
       passive("Divine Melody", { s: [1, 2, 3, 4, 5] }, [{ t: "every", n: 3, effect: { t: "grow", stat: "spd", v: "s" } }]),
     ] },
-    yeonwoo: { stats: [2304, 2073, 12438], skills: [
+    yeonwoo: { stats: [2157, 2220, 13320], skills: [
       active("Petalbloom", { b: [125, 137.5, 150, 162.5, 175], c: [150, 165, 180, 195, 210] },
-        [D(100, "area"), D("b", "area", { delay: 0.5 }), D("c", "area", { delay: 1 })], { guess: "waves hit the target's row" }),
+        [D(100, "one"), D("b", "one", { delay: 0.5 }), D("c", "area", { delay: 1 })]),
       active("Falling Swallow", { d: [100, 110, 120, 130, 140], s: [30, 35, 40, 45, 50] }, [D("d", "one"), { t: "slow", v: "s", s: 2, to: "one" }]),
       passive("Twin Fangs", { a: up24 }, [stat("atk", "a")]),
     ] },
-    quinn: { stats: [2304, 2073, 12438], skills: [
+    quinn: { stats: [2157, 2220, 13320], skills: [
       active("Headshot", { d: [400, 440, 480, 520, 560] }, [D("d", "one")]),
       passive("Quick Shot", { s: spd30 }, [stat("spd", "s")]),
       passive("Natural Selection", { d: up30 }, [stat("dmg", "d")]),
     ] },
-    diana: { stats: [2304, 2073, 12438], skills: [
+    diana: { stats: [2157, 2220, 13320], skills: [
       active("Incendiary Arrows", { d: [210, 230, 250, 270, 290], a: [70, 77, 84, 91, 98] }, [D("d", "one"), D("a", "splash")]),
       passive("Sharpshooter", { s: spd30 }, [stat("spd", "s")]),
       passive("Deadly Strike", { c: [7, 10, 13, 16, 20] }, [stat("crit", "c")], { guess: "critical damage x1.5" }),
     ] },
     olive: { stats: [1752, 2220, 10822], skills: [
       active("Rain of Arrows", { d: [180, 198, 216, 234, 252] }, [D("d", "area")]),
-      active("Target Lock", { a: up30 }, [{ t: "amp", v: "a", s: 3, to: "one" }], { guess: "lasts 3s" }),
+      active("Target Lock", { a: up30 }, [{ t: "mark", v: "a" }], { with: 0 }),
     ] },
   };
   return { ASSUMPTIONS, VARIANTS, HEROES, verified: false, source: "https://kingshotguide.com/heroes" };

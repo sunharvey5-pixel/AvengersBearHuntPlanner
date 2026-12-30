@@ -73,7 +73,7 @@ class TestSecurity(unittest.TestCase):
         self.assertEqual(self.call("GET", "/api/admin/summary", headers={"X-Admin-Token": server.ADMIN_TOKEN})[0], 200)
 
     def test_public_member_routes_still_work(self):
-        for path in ("/", "/static/arena.css", "/static/arena.js", "/static/arena-data.js", "/static/arena-engine.js"):
+        for path in ("/", "/BearHuntPlanner", "/ArenaAssistant", "/ArenaAssistant?lang=en", "/static/home.js", "/static/arena.css", "/static/arena.js", "/static/arena-data.js", "/static/arena-engine.js"):
             self.assertEqual(self.call("GET", path, headers=self.gateway_headers())[0], 200, path)
         body = json.dumps({"text": "Security acceptance test", "lang": "en"})
         self.assertEqual(self.call("POST", "/api/feedback", body, self.gateway_headers())[0], 200)
@@ -202,7 +202,7 @@ class TestSecurity(unittest.TestCase):
             for path in ("/admin", "/api/admin/summary", "/static/admin.js", "/static/../admin", "/data/bear.db", "/static/%2e%2e/server.py", "/api/admin/../admin/feedback"):
                 status = self.call("GET", path, headers={"X-Admin-Token": server.ADMIN_TOKEN, "X-Bear-Gateway": "forged"}, port=port)[0]
                 self.assertIn(status, (400, 404))
-            for path in ("/static/app.js", "/static/arena-engine.js"):
+            for path in ("/", "/BearHuntPlanner?cap=none", "/ArenaAssistant", "/static/app.js", "/static/arena-engine.js"):
                 self.assertEqual(self.call("GET", path, port=port)[0], 200, path)
             headers = {"Content-Type": "application/json", "Host": "trial.example.com", "Origin": "https://trial.example.com"}
             self.assertEqual(self.call("POST", "/api/feedback", b'{"text":"Proxy acceptance"}', headers, port)[0], 200)

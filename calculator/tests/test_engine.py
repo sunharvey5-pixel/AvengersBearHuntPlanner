@@ -508,6 +508,22 @@ class TestStats(unittest.TestCase):
                                             ("legend", 60, 1, 39.6), ("legend", 80, 4, 60.2), ("epic", 0, 0, 9.0), ("epic", 50, 0, 19.5)]:
             self.assertAlmostEqual(engine.gear_piece({"rarity": rarity, "plus": plus, "mastery": mastery}, hg), want, places=9)
 
+    def test_exclusive_gear_raises_the_rally_skill_on_even_levels(self):
+        """Owner, 2026-12-30: levels 2, 4, 6, 8, 10 raise the Expedition skill used in a rally; odd levels raise the arena skill."""
+        tab = TABLES["exclusive"]["rally_lethality"]
+        eff = json.loads(json.dumps(self.base["sim"]["eff"]))
+        slot = {"inf": "helga", "cav": None, "arc": "marlin"}
+        got = []
+        for n in range(11):
+            eff["excl"] = {"inf": n, "cav": n, "arc": n}
+            got.append(engine.contrib(eff, slot, TABLES, BY_ID))
+        for hero_type in ("inf", "arc"):
+            rate = BY_ID[slot[hero_type]]["exclusive"]["rate"]
+            self.assertEqual([c["rally"][hero_type] for c in got], [tab[n // 2] for n in range(11)])
+            self.assertEqual([c["excl"][hero_type] for c in got], [rate * n for n in range(11)])  # Every level adds lethality.
+        self.assertEqual(tab[0], 0)
+        self.assertTrue(all(n is None or n % 2 == 0 for n in REF["excl"].values()), "even reference levels keep the reference plan")
+
     def test_reference_matches_battle_report(self):
         """Convert reference stats consistently with the battle report after replacing its original hero gear."""
         refm = engine.reference_model(ALLIANCE, TABLES, BY_ID)

@@ -197,12 +197,17 @@ details[open].adv > summary::after, details[open].sgroup > summary::after { tran
 .language-picker select:hover { background-color: rgba(255, 255, 255, .17); }
 .language-picker select:focus { border-color: #fff; }
 .language-picker option { color: #172033; background: #fff; }
-.tools { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-bottom: 14px; }
-.tools a {
-  padding: 7px 0 5px; color: rgba(255, 255, 255, .78); font-weight: 700; text-decoration: none; border-bottom: 3px solid transparent;
-}
+.tools { margin-bottom: 14px; }
+.tools a { color: rgba(255, 255, 255, .85); font-weight: 700; font-size: .92rem; text-underline-offset: 3px; }
 .tools a:hover { color: #fff; }
-.tools a[aria-current="page"] { color: #fff; border-bottom-color: #7fe0e6; }
+.directory { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; padding-bottom: 40px; }
+.dircard {
+  display: grid; gap: 6px; align-content: start; padding: 24px 22px; color: var(--text); text-decoration: none;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.dircard:hover { border-color: var(--accent); }
+.dircard strong { font-size: 1.3rem; color: var(--accent); overflow-wrap: anywhere; }
+.dircard span { color: var(--muted); }
 .tabs {
   display: flex; gap: 4px; width: fit-content; max-width: 100%; padding: 4px; margin: 2px 0 18px;
   background: rgba(3, 14, 22, .30); border: 1px solid rgba(255, 255, 255, .13); border-radius: 15px;

@@ -25,7 +25,7 @@
       const ex = slot ? slot.excl : null;
       if (!slot) { c.excl[t] = 0; c.rally[t] = 0; }
       else if (n === null || n === undefined || !ex) { c.excl[t] = sim.ref.excl[t]; c.rally[t] = sim.ref.rally[t]; }
-      else { c.excl[t] = ex.rate * n; c.rally[t] = ex.rally ? tb.rally_lethality[Math.floor((n + 1) / 2)] : 0; }
+      else { c.excl[t] = ex.rate * n; c.rally[t] = ex.rally ? tb.rally_lethality[Math.floor(n / 2)] : 0; }
       let acc = 0;
       for (const lv of eff.gems[t]) acc = acc + tb.gems[lv];
       c.gems[t] = acc;

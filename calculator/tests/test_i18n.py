@@ -34,7 +34,7 @@ class TestLanguages(unittest.TestCase):
         result = self.js("""
 const fs=require('fs'), vm=require('vm');
 const base={}, shape=[];
-for(const file of ['app','arena']) {
+for(const file of ['app','arena','home']) {
   const src=fs.readFileSync('./static/'+file+'.js','utf8');
   const raw=src.slice(src.indexOf('const T = ')+10,src.indexOf('\\n\\n  const I18N'));
   const T=vm.runInNewContext('('+raw.replace(/;\\s*$/,'')+')');
@@ -121,9 +121,10 @@ console.log(JSON.stringify(failures));
         result = self.js("console.log(JSON.stringify(I.supported.filter(code=>I.rtl(code))));", None)
         self.assertEqual(result, ["ar"])
         self.assertEqual(self.js("console.log(JSON.stringify(Object.keys(I.names)));", None), list(engine.SUPPORTED_LANGUAGES))
-        html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
-        self.assertEqual([code for code in engine.SUPPORTED_LANGUAGES if f'<option value="{code}" lang="{code}"' in html],
-                         list(engine.SUPPORTED_LANGUAGES))
+        for page in ("index.html", "bear.html", "arena.html"):
+            html = (ROOT / "static" / page).read_text(encoding="utf-8")
+            self.assertEqual([code for code in engine.SUPPORTED_LANGUAGES if f'<option value="{code}" lang="{code}"' in html],
+                             list(engine.SUPPORTED_LANGUAGES), page)
 
     def test_indonesian_does_not_use_hero_internal_id(self):
         result = self.js("console.log(JSON.stringify(I.supported.map(code=>I.heroName(input,code))));",
@@ -149,7 +150,7 @@ console.log(JSON.stringify(failures));
         han = re.compile(r"[\u3400-\u9fff]")
         texts = self.js("""
 const fs=require('fs'), vm=require('vm');
-console.log(JSON.stringify(['app','arena'].flatMap(file=>{
+console.log(JSON.stringify(['app','arena','home'].flatMap(file=>{
   const src=fs.readFileSync('./static/'+file+'.js','utf8');
   const raw=src.slice(src.indexOf('const T = ')+10,src.indexOf('\\n\\n  const I18N'));
   return Object.values(vm.runInNewContext('('+raw.replace(/;\\s*$/,'')+')').zh);

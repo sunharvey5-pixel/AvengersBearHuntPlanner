@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>ArenaAssistant</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/arena.css">
+<script src="/static/locales.js" defer></script>
+<script src="/static/i18n.js" defer></script>
+<script src="/static/numbers.js" defer></script>
+<script src="/static/arena-data.js" defer></script>
+<script src="/static/arena-engine.js" defer></script>
+<script src="/static/arena.js" defer></script>
+</head>
+<body class="member arena">
+<header class="apphead">
+  <div class="shell headrow">
+    <div class="brand">
+      <div class="brandtext">
+        <h1>ArenaAssistant</h1>
+      </div>
+    </div>
+    <label class="language-picker" for="languageSelect">
+      <span class="vh" data-i18n="language">Language</span>
+      <select id="languageSelect" aria-label="Language">
+        <option value="zh" lang="zh">简体中文</option>
+        <option value="zh-Hant" lang="zh-Hant">繁體中文</option>
+        <option value="en" lang="en" selected>English</option>
+        <option value="es" lang="es">Español</option>
+        <option value="id" lang="id">Bahasa Indonesia</option>
+        <option value="de" lang="de">Deutsch</option>
+        <option value="ru" lang="ru">Русский</option>
+        <option value="ja" lang="ja">日本語</option>
+        <option value="ko" lang="ko">한국어</option>
+        <option value="pt" lang="pt">Português</option>
+        <option value="ar" lang="ar" dir="rtl">العربية</option>
+      </select>
+    </label>
+  </div>
+  <nav class="shell tools"><a id="homeLink" href="/">AvengersVersatileTool</a></nav>
+</header>
+
+<main class="shell" id="main">
+  <p class="arintro" data-ar-i18n="ar_sub"></p>
+  <p class="callout warn" data-ar-i18n="ar_note"></p>
+  <p class="callout warn" id="ar-loadErr" role="alert" hidden></p>
+  <form id="ar-form" novalidate>
+    <section class="sec" aria-labelledby="ar-h-mine">
+      <h2 class="sectitle" id="ar-h-mine" data-ar-i18n="ar_mine">My lineup</h2>
+      <p class="help" data-ar-i18n="ar_mine_hint"></p>
+      <div class="abulk">
+        <label for="ar-bulk" data-ar-i18n="ar_bulk"></label>
+        <select id="ar-bulk"></select>
+        <button type="button" class="btn small" id="ar-bulkGo" data-ar-i18n="ar_apply"></button>
+      </div>
+      <div id="ar-us" class="aform"></div>
+      <details class="more" id="ar-bench">
+        <summary><span data-ar-i18n="ar_bench"></span><span class="herocount" id="ar-benchCount"></span></summary>
+        <p class="help" data-ar-i18n="ar_bench_hint"></p>
+        <div id="ar-benchList" class="herogroups"></div>
+      </details>
+    </section>
+    <section class="sec" aria-labelledby="ar-h-foe">
+      <h2 class="sectitle" id="ar-h-foe" data-ar-i18n="ar_foe">Opponent lineup</h2>
+      <p class="help" data-ar-i18n="ar_foe_hint"></p>
+      <div id="ar-foe" class="aform"></div>
+      <div class="grid two apower">
+        <div class="fld"><label for="ar-myPower" data-ar-i18n="ar_mypower"></label><input id="ar-myPower" inputmode="numeric" autocomplete="off" aria-describedby="ar-powerHint"></div>
+        <div class="fld"><label for="ar-foePower" data-ar-i18n="ar_foepower"></label><input id="ar-foePower" inputmode="numeric" autocomplete="off" aria-describedby="ar-powerHint"></div>
+      </div>
+      <p class="help" id="ar-powerHint" data-ar-i18n="ar_est_hint"></p>
+    </section>
+    <div class="errsum" id="ar-errs" tabindex="-1" role="alert" hidden><ul id="ar-errList"></ul></div>
+    <div class="submitbar">
+      <progress id="ar-bar" max="100" value="0" hidden></progress>
+      <p class="sbstatus" id="ar-status" role="status" hidden></p>
+      <button type="button" class="btn" id="ar-cancel" data-ar-i18n="ar_cancel" hidden></button>
+      <button type="submit" class="btn primary big" id="ar-go" data-ar-i18n="ar_run"></button>
+    </div>
+  </form>
+  <section id="ar-result" class="aresult" tabindex="-1" hidden></section>
+  <details class="more aassume">
+    <summary data-ar-i18n="ar_assume"></summary>
+    <ul class="helplist" id="ar-assumeList"></ul>
+  </details>
+</main>
+</body>
+</html>

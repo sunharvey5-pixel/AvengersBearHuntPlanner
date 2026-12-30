@@ -1,6 +1,6 @@
 # AvengersVersatileTool
 
-Planning tools for Kingshot alliances: **BearHuntPlanner** for bear-hunt marches and **ArenaAssistant** for arena lineups, on one page. ArenaAssistant estimates which heroes and positions work best against an opponent (a simplified simulation, not yet checked against real battles). For the bear hunt, enter troop counts, heroes, and march settings to generate recommended allocations, copy a plan, and explore changes in the What-if simulator.
+Planning tools for Kingshot alliances: **BearHuntPlanner** for bear-hunt marches and **ArenaAssistant** for arena lineups, each on its own page, linked from a directory page. ArenaAssistant compares your arena lineup with better heroes and positions against an opponent (a simplified simulation, not yet checked against real battles). For the bear hunt, enter troop counts, heroes, and march settings to generate recommended allocations, copy a plan, and explore changes in the What-if simulator.
 
 The member interface supports **English, Chinese (Simplified and Traditional), Spanish, Indonesian, German, Russian, Japanese, Korean, Portuguese, and Arabic**. Documentation, administrator tools, and developer comments use English. Chinese localization data remains available for Chinese-speaking members.
 

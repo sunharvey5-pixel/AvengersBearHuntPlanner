@@ -298,7 +298,8 @@ def contrib(eff, slot, tables, by_id, ref_c=None):
             c["excl_ref"][t] = True
         else:
             c["excl"][t] = ex["rate"] * n
-            c["rally"][t] = rally_tab[(n + 1) // 2] if ex.get("rally") else 0.0
+            # Gear levels 2, 4, 6, 8, 10 raise the Expedition skill a rally uses; odd levels raise the Conquest skill (arena).
+            c["rally"][t] = rally_tab[n // 2] if ex.get("rally") else 0.0
         acc = 0.0
         for lv in eff["gems"][t]:
             acc = acc + gem_tab[lv]

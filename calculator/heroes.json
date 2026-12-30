@@ -6,7 +6,7 @@
     "x0 is the own-rally Auto selection priority (smaller first). Verified strong heroes precede unverified heroes; members can override the selection.",
     "Chinese names, types, and rarities were checked in-game on 2026-11-28. English names were checked against kingshotguide.com/heroes on that date; en_verified=false indicates a match inferred by elimination.",
     "Add new heroes using this format and place a 104x132 portrait in static/heroes/ named id.png.",
-    "exclusive: in-game gear data checked on 2026-11-29. rate is troop-type lethality % per enhancement level. rally=true means the exclusive skill increases rally troop lethality when starting a rally; values are in stats.json. Zoe/Jabel exclusive expedition skills apply to city defense, so rally=false. Unverified exclusives, including Saul, Petra, and Amadeus, fall back to the reference troop slot."
+    "exclusive: in-game gear data checked on 2026-11-29. rate is troop-type lethality % per enhancement level. rally=true means the exclusive skill increases rally troop lethality when starting a rally (gear levels 2, 4, 6, 8, 10); values are in stats.json. Zoe/Jabel exclusive expedition skills apply to city defense, so rally=false. Unverified exclusives, including Saul, Petra, and Amadeus, fall back to the reference troop slot."
   ],
   "heroes": [
     {"id": "zoe", "zh": "佐伊", "en": "Zoe", "en_verified": true, "type": "inf", "rarity": "SSR", "gen": 2, "x0": 1,

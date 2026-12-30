@@ -13,7 +13,7 @@
     "max_mastery": 20
   },
   "exclusive": {
-    "_description": "Exclusive gear +N: troop-type lethality = exclusive.rate from heroes.json * N. Skill level = ceil(N/2). Helga/Marlin exclusive skills increase rally troop lethality when starting a rally. Lv3 10% and Lv5 15% were checked in-game; Lv1/Lv2/Lv4 are linearly estimated.",
+    "_description": "Exclusive gear +N: troop-type lethality = exclusive.rate from heroes.json * N. Expedition skill level = floor(N/2): only levels 2, 4, 6, 8, 10 raise it; odd levels raise the Conquest skill used in the arena (owner, 2026-12-30). Helga/Marlin exclusive skills increase rally troop lethality when starting a rally. Lv3 10% and Lv5 15% were checked in-game; Lv1/Lv2/Lv4 are linearly estimated.",
     "max_plus": 10,
     "rally_lethality": [0, 5, 7.5, 10, 12.5, 15]
   },

@@ -14,11 +14,14 @@ MAX_BODY = 64 * 1024
 MAX_JSON_DEPTH = 24
 MAX_JSON_NODES = 3000
 
+# The site root is a directory page; each tool is a page of its own.
+TOOL_PAGES = {"/BearHuntPlanner": "bear.html", "/ArenaAssistant": "arena.html"}
+
 
 def public_paths(static):
-    files = {"/", "/index.html", "/api/meta"}
+    files = {"/", "/index.html", "/api/meta", *TOOL_PAGES}
     files.update("/static/" + name for name in ("style.css", "app.js", "model.js", "numbers.js", "i18n.js", "locales.js",
-                                            "arena.css", "arena.js", "arena-data.js", "arena-engine.js"))
+                                            "home.js", "arena.css", "arena.js", "arena-data.js", "arena-engine.js"))
     files.update("/static/heroes/" + p.name for p in Path(static, "heroes").glob("*.png")
                  if p.name.isascii() and all(c.isalnum() or c in "_.-" for c in p.name))
     return files

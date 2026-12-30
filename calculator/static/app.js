@@ -24,8 +24,7 @@
       pin_show: "显示", pin_hide: "隐藏", pin_show_label: "显示提交口令", pin_hide_label: "隐藏提交口令",
       bulk_s1: "批量设置首技能", bulk_apply: "补齐未填等级", bulk_hint: "只补齐已选英雄的空等级，保留单独设置的等级。",
       number_hint: "百分比支持 8.1、8,1 和 34+34；千分位按输入时的语言解析。",
-      tools_label: "工具",
-      title: "AvengersVersatileTool", sub: "{alliance} 联盟 · {server} 服", tabs_label: "步骤",
+      title: "BearHuntPlanner", sub: "{alliance} 联盟 · {server} 服", tabs_label: "步骤",
       tab_form: "填写资料", tab_plan: "分兵方案", tab_whatif: "试算", tab_locked: "先在「填写资料」生成方案",
       form_guide: "填好游戏名、兵力和英雄，再点「生成分兵方案」查看每队带多少兵。",
       march_guide: "选同时出征的总队数，自己开的集结也算一队。",
@@ -144,8 +143,7 @@
       pin_show: "Show", pin_hide: "Hide", pin_show_label: "Show save code", pin_hide_label: "Hide save code",
       bulk_s1: "Set first skills together", bulk_apply: "Fill missing levels", bulk_hint: "Only fills selected heroes with no level set. Existing levels are kept.",
       number_hint: "Percentages accept 8.1, 8,1 and 34+34; grouping follows the language used when entering the value.",
-      tools_label: "Tools",
-      title: "AvengersVersatileTool", sub: "{alliance} alliance · server {server}", tabs_label: "Steps",
+      title: "BearHuntPlanner", sub: "{alliance} alliance · server {server}", tabs_label: "Steps",
       tab_form: "Your info", tab_plan: "March plan", tab_whatif: "What-if", tab_locked: "Generate a plan under “Your info” first",
       form_guide: "Enter your game name, troops and heroes, then tap Generate plan to see how many troops to send in each march.",
       march_guide: "Count all marches you’ll send at once, including your own rally.",
@@ -261,7 +259,7 @@
   T.en.language = "Language";
   // Traditional Chinese follows the Simplified text; i18n.js converts it locally (characters plus Taiwan wording).
   T["zh-Hant"] = Object.fromEntries(Object.entries(T.zh).map(([k, v]) => [k, I18N.toHant(v)]));
-  let lang = I18N.detect(navigator.languages || [navigator.language]);
+  let lang = I18N.pageLanguage();
   let meta = null;
   // Profile state, held in memory only.
   let owned = {};                                   // id -> { s1: "" }
@@ -447,7 +445,7 @@
   function applyLang() {
     document.documentElement.lang = lang;
     document.documentElement.dir = I18N.rtl(lang) ? "rtl" : "ltr";
-    renderTitle();
+    document.title = t("title");
     document.querySelectorAll("[data-i18n]").forEach((n) => { n.textContent = t(n.dataset.i18n); });
     // The product name is one long word; on narrow screens let it wrap only between its capitalized parts.
     const h1 = $(".brand h1");
@@ -457,7 +455,7 @@
     $("#tabs").setAttribute("aria-label", t("tabs_label"));
     const lb = $("#languageSelect");
     lb.value = lang;
-    $("#tools").setAttribute("aria-label", t("tools_label"));
+    $("#homeLink").href = I18N.pageLink("/", lang);
     lb.setAttribute("aria-label", t("language"));
     $("#base").placeholder = fmt(86000);   // Format example numbers for the selected locale too.
     $("#join_cap").placeholder = t("join_cap_none");
@@ -502,24 +500,6 @@
     for (let n = 1; n <= meta.max_marches; n++) sel.append(el("option", { value: n, text: t("marches_opt", { n }) }));
     sel.value = Math.min(Number(keep) || 6, meta.max_marches);
   }
-
-  // ---------- Tools: one page, so switching keeps everything typed in both. /#arena opens the arena planner directly.
-  const TOOLS = { bear: "BearHuntPlanner", arena: "ArenaAssistant" };  // Names stay the same in every language.
-  const tool = () => (location.hash === "#arena" ? "arena" : "bear");
-  function renderTitle() { document.title = TOOLS[tool()] + " · " + t("title"); }
-  function showTool() {
-    for (const n of Object.keys(TOOLS)) {
-      const on = n === tool();
-      byId("tool-" + n).hidden = !on;
-      if (on) byId("tool-" + n + "-link").setAttribute("aria-current", "page"); else byId("tool-" + n + "-link").removeAttribute("aria-current");
-    }
-    $("#bearTabs").hidden = tool() !== "bear";
-    renderTitle();
-    if (tool() === "bear" && tab === "whatif") scheduleCurve(true);
-    window.scrollTo(0, 0);
-  }
-  // arena.js listens for the language and hero data, so the page has one language menu and one /api/meta request.
-  const share = (name, detail) => document.dispatchEvent(new CustomEvent(name, { detail }));
 
   // ---------- Tabs
   const TABS = ["form", "plan", "whatif"];
@@ -2291,16 +2271,12 @@
 
   async function start() {
     initTabs();
-    showTool();
-    window.addEventListener("hashchange", showTool);
-    $("#languageSelect").addEventListener("change", (event) => { lang = I18N.normalize(event.target.value) || "en"; applyLang(); share("tool-lang", lang); });
+    $("#languageSelect").addEventListener("change", (event) => { lang = I18N.normalize(event.target.value) || "en"; applyLang(); });
     applyLang();
-    share("tool-lang", lang);
     try {
       const r = await fetch("/api/meta");
       meta = await r.json();
-    } catch (e) { serverError(labelMessage("e_network")); share("tool-heroes", null); return; }
-    share("tool-heroes", meta.heroes);
+    } catch (e) { serverError(labelMessage("e_network")); return; }
     meta.heroes.forEach((h) => { owned[h.id] = { s1: "" }; });  // Start with all heroes selected.
     $("#join_cap").value = initialCap();
     applyLang();

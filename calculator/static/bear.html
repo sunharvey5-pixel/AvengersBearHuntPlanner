@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>BearHuntPlanner</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/model.js" defer></script>
+<script src="/static/locales.js" defer></script>
+<script src="/static/i18n.js" defer></script>
+<script src="/static/numbers.js" defer></script>
+<script src="/static/app.js" defer></script>
+</head>
+<body class="member">
+<header class="apphead">
+  <div class="shell headrow">
+    <div class="brand">
+      <span class="emblem" aria-hidden="true">
+        <svg viewBox="0 0 32 32" focusable="false">
+          <defs><linearGradient id="pawFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bdeef1"/></linearGradient></defs>
+          <g fill="url(#pawFill)">
+            <ellipse cx="7.6" cy="13.4" rx="2.9" ry="3.7" transform="rotate(-22 7.6 13.4)"/>
+            <ellipse cx="12.9" cy="8.4" rx="3" ry="3.9" transform="rotate(-7 12.9 8.4)"/>
+            <ellipse cx="19.1" cy="8.4" rx="3" ry="3.9" transform="rotate(7 19.1 8.4)"/>
+            <ellipse cx="24.4" cy="13.4" rx="2.9" ry="3.7" transform="rotate(22 24.4 13.4)"/>
+            <path d="M16 15.4c3.8 0 8.1 4.5 8.1 8.3 0 3.2-2.5 4.5-4.5 4.5-1.6 0-2.3-.8-3.6-.8s-2 .8-3.6.8c-2 0-4.5-1.3-4.5-4.5 0-3.8 4.3-8.3 8.1-8.3z"/>
+          </g>
+        </svg>
+      </span>
+      <div class="brandtext">
+        <h1 data-i18n="title">BearHuntPlanner</h1>
+        <p class="sub" id="allianceLine"></p>
+      </div>
+    </div>
+    <label class="language-picker" for="languageSelect">
+      <span class="vh" data-i18n="language">Language</span>
+      <select id="languageSelect" aria-label="Language">
+        <option value="zh" lang="zh">简体中文</option>
+        <option value="zh-Hant" lang="zh-Hant">繁體中文</option>
+        <option value="en" lang="en" selected>English</option>
+        <option value="es" lang="es">Español</option>
+        <option value="id" lang="id">Bahasa Indonesia</option>
+        <option value="de" lang="de">Deutsch</option>
+        <option value="ru" lang="ru">Русский</option>
+        <option value="ja" lang="ja">日本語</option>
+        <option value="ko" lang="ko">한국어</option>
+        <option value="pt" lang="pt">Português</option>
+        <option value="ar" lang="ar" dir="rtl">العربية</option>
+      </select>
+    </label>
+  </div>
+  <nav class="shell tools"><a id="homeLink" href="/">AvengersVersatileTool</a></nav>
+  <div class="shell">
+    <div class="tabs" role="tablist" id="tabs">
+      <button type="button" role="tab" class="tab" id="tab-form" aria-controls="view-form" aria-selected="true">
+        <span class="tnum" aria-hidden="true">1</span><span data-i18n="tab_form">Your info</span></button>
+      <button type="button" role="tab" class="tab" id="tab-plan" aria-controls="view-plan" aria-selected="false" aria-disabled="true" tabindex="-1">
+        <span class="tnum" aria-hidden="true">2</span><span data-i18n="tab_plan">March plan</span></button>
+      <button type="button" role="tab" class="tab" id="tab-whatif" aria-controls="view-whatif" aria-selected="false" aria-disabled="true" tabindex="-1">
+        <span class="tnum" aria-hidden="true">3</span><span data-i18n="tab_whatif">What-if</span></button>
+    </div>
+  </div>
+</header>
+
+<main class="shell" id="main">
+  <!-- 1. Member profile -->
+  <section class="view" id="view-form" role="tabpanel" aria-labelledby="tab-form">
+    <form id="form" novalidate>
+      <!-- New option: tell every member the joining cap is now an input, and which cap this plan will use. -->
+      <aside class="capbanner" id="capBanner" aria-labelledby="capBannerText">
+        <span class="newtag" data-i18n="new_tag">New</span>
+        <p id="capBannerText"></p>
+        <button type="button" class="btn small" id="capBannerGo" data-i18n="cap_go">Change the cap</button>
+      </aside>
+      <section class="sec" aria-labelledby="h-who">
+        <h2 class="sectitle" id="h-who" data-i18n="s_who">About you</h2>
+        <p class="help" data-i18n="form_guide">Enter your game name, troops and heroes, then tap Generate plan to see how many troops to send in each march.</p>
+        <div class="grid who">
+          <div class="fld" data-f="name">
+            <label for="name"><span data-i18n="name">Game name</span><span class="rq" data-i18n="req">Required</span></label>
+            <input id="name" maxlength="32" autocomplete="off" required aria-required="true">
+          </div>
+          <div class="fld" data-f="gid">
+            <label for="gid"><span data-i18n="gid">Game ID</span><span class="op" data-i18n="opt">Optional</span></label>
+            <input id="gid" inputmode="numeric" maxlength="24" autocomplete="off">
+          </div>
+          <div class="fld" data-f="pin">
+            <label for="pin"><span data-i18n="pin">Save code</span><span class="op" data-i18n="opt">Optional</span></label>
+            <div class="pin-control">
+              <input type="password" id="pin" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="pinHelp">
+              <button type="button" class="btn small" id="pinToggle" aria-controls="pin" aria-pressed="false">Show</button>
+            </div>
+          </div>
+        </div>
+        <p class="help" id="pinHelp" data-i18n="pin_help">Protects your data from impersonation: the first code you enter is set, and every later save with this name or ID needs the same code (4–12 letters or digits; ask the admin to reset a forgotten code).</p>
+        <div class="recall">
+          <button type="button" class="btn small" id="recallBtn" aria-describedby="recallHint" data-i18n="recall_btn">Load my last data</button>
+          <p class="help" id="recallHint" data-i18n="recall_hint">Enter your game name or ID and your existing save code to load your previous entries.</p>
+          <p class="fbmsg" id="recallMsg" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section class="sec" aria-labelledby="h-troops">
+        <h2 class="sectitle" id="h-troops"><span data-i18n="s_troops">Troops & marches</span><span class="rq" data-i18n="req">Required</span></h2>
+        <fieldset class="group" id="troopSet" aria-describedby="troopsHint">
+          <legend data-i18n="troops_legend">Troops</legend>
+          <p class="help" id="troopsHint" data-i18n="troops_hint">The total after “/” next to each troop type on the march screen. Enter at least one.</p>
+          <p class="help recalled" id="troopsRecalled" data-i18n="troops_recalled" hidden>These are last time's troop counts; update them if they've changed.</p>
+          <div class="grid three">
+            <div class="fld tfld inf" data-f="inv_inf">
+              <label for="inv_inf"><span class="tmark inf" aria-hidden="true"></span><span data-i18n="inf">Infantry</span></label>
+              <input id="inv_inf" inputmode="numeric" autocomplete="off">
+            </div>
+            <div class="fld tfld cav" data-f="inv_cav">
+              <label for="inv_cav"><span class="tmark cav" aria-hidden="true"></span><span data-i18n="cav">Cavalry</span></label>
+              <input id="inv_cav" inputmode="numeric" autocomplete="off">
+            </div>
+            <div class="fld tfld arc" data-f="inv_arc">
+              <label for="inv_arc"><span class="tmark arc" aria-hidden="true"></span><span data-i18n="arc">Archers</span></label>
+              <input id="inv_arc" inputmode="numeric" autocomplete="off">
+            </div>
+          </div>
+        </fieldset>
+        <fieldset class="group">
+          <legend data-i18n="march_legend">March settings</legend>
+          <div class="grid two">
+            <div class="fld" data-f="base">
+              <label for="base"><span data-i18n="base">March capacity without heroes</span></label>
+              <input id="base" inputmode="numeric" autocomplete="off" placeholder="86,000" required aria-required="true" aria-describedby="baseWarn baseHint">
+            </div>
+            <div class="fld">
+              <label for="marches"><span data-i18n="marches">How many marches</span></label>
+              <select id="marches" aria-describedby="marchGuide"></select>
+              <p class="help" id="marchGuide" data-i18n="march_guide">Count all marches you’ll send at once, including your own rally.</p>
+            </div>
+          </div>
+          <p class="help" id="baseHint"><span data-i18n="base_hint">On the march screen with no heroes placed, the number after “/” at the top.</span><span id="capHint"></span></p>
+          <p class="callout warn capwarn" id="baseWarn" role="status" aria-live="polite" hidden></p>
+          <div class="capfield" id="capField">
+            <div class="grid two">
+              <div class="fld" data-f="join_cap">
+                <label for="join_cap"><span data-i18n="join_cap">Joining march cap</span><span class="newtag" data-i18n="new_tag">New</span></label>
+                <input id="join_cap" inputmode="numeric" autocomplete="off" aria-describedby="joinCapWarn joinCapHint">
+              </div>
+            </div>
+            <p class="callout warn capwarn" id="joinCapWarn" role="status" aria-live="polite" hidden></p>
+            <p class="capnote" id="joinCapHint"></p>
+          </div>
+          <div class="checks">
+            <label class="check"><input type="checkbox" id="self_rally" checked><span data-i18n="self_rally">I start my own rally (X0)</span></label>
+            <label class="check"><input type="checkbox" id="top_access" checked><span id="topLabel"></span></label>
+          </div>
+        </fieldset>
+      </section>
+
+      <section class="sec" aria-labelledby="h-heroes">
+        <div class="sechead">
+          <h2 class="sectitle" id="h-heroes" data-i18n="s_heroes">My heroes</h2>
+          <div class="minibtns">
+            <button type="button" class="btn small" id="allHeroes" data-i18n="all_heroes">Select all</button>
+            <button type="button" class="btn small" id="noHeroes" data-i18n="no_heroes_btn">Clear all</button>
+          </div>
+        </div>
+        <div class="callout warn ownonly" role="note">
+          <strong class="ownonly-title" data-i18n="own_only_title">Only select heroes you actually own</strong>
+          <span data-i18n="own_only_body">Every hero starts selected: tap to remove each one you don't have. A hero you don't own makes the planner count march capacity and leads you can't use, so its troop numbers won't fit in the game.</span>
+        </div>
+        <p class="herocount" id="heroCount" aria-live="polite"></p>
+        <p class="callout warn herofew" id="heroFew" role="status" aria-live="polite" hidden></p>
+        <div class="bulk-skills">
+          <label for="bulkS1" data-i18n="bulk_s1">Set first skills together</label>
+          <select id="bulkS1"></select>
+          <button type="button" class="btn small" id="bulkApply" aria-disabled="true" data-i18n="bulk_apply">Fill missing levels</button>
+          <p class="help" data-i18n="bulk_hint">Only fills selected heroes with no level set. Existing levels are kept.</p>
+        </div>
+        <p class="help"><span data-i18n="heroes_hint">All heroes start selected; tap a card to remove a hero you don't have. Heroes that can lead also need their first skill level: Hero → Skills → first expedition skill.</span><strong id="joinLeadHint"></strong></p>
+        <div id="heroGroups" class="herogroups"></div>
+        <p class="ferr" id="heroes-err" hidden></p>
+      </section>
+
+      <details class="sec adv" id="adv">
+        <summary class="advsum">
+          <span class="advtitle" data-i18n="adv_title">Your rally & stats</span>
+          <span class="advnote" id="advNote"></span>
+        </summary>
+        <div class="advbody">
+          <p class="callout" id="noSelfNote" hidden data-i18n="stats_noself">“I start my own rally” is unchecked, so your rally heroes, gear, gems, master attack and pets don't apply. Only Hunting Instinct (counts for all marches) is left below. What you entered is kept for when you check it again.</p>
+          <div id="x0Block"></div>
+          <div id="statsForm"></div>
+        </div>
+      </details>
+
+      <div class="submitzone">
+        <div class="errsum" id="errSum" tabindex="-1" hidden>
+          <p class="errsum-title" id="errSumTitle"></p>
+          <ul id="errList"></ul>
+        </div>
+      </div>
+      <div class="submitbar" id="submitBar">
+        <p class="sbstatus" id="sbStatus" aria-live="polite" hidden></p>
+        <button type="submit" class="btn primary big" id="go" data-i18n="calc">Generate plan</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- 2. Recommended plan -->
+  <section class="view" id="view-plan" role="tabpanel" aria-labelledby="tab-plan" hidden></section>
+
+  <!-- 3. What-if simulator -->
+  <section class="view" id="view-whatif" role="tabpanel" aria-labelledby="tab-whatif" hidden></section>
+</main>
+
+<footer class="shell appfoot">
+  <details class="more fb contact">
+    <summary data-i18n="contact_owner">Contact me</summary>
+    <p><span data-i18n="name">Game name</span> <bdi>SuperHarvey</bdi> · <span data-i18n="kingdom">Kingdom</span> <bdi>2355</bdi> · <span data-i18n="gid">Game ID</span> <bdi>378179636</bdi></p>
+    <p class="help" data-i18n="contact_game">Search this ID in the game, open the player profile and send a private message.</p>
+  </details>
+  <details class="more fb" id="fbBox">
+    <summary data-i18n="fb_title">Feedback & suggestions</summary>
+    <form id="fbForm" novalidate>
+      <p class="help" data-i18n="fb_hint">Tell us what's hard to use, what looks wrong, or what you'd like added. The admin will read it.</p>
+      <div class="grid two">
+        <div class="fld">
+          <label for="fbName"><span data-i18n="fb_name">Game name</span><span class="op" data-i18n="opt">Optional</span></label>
+          <input id="fbName" maxlength="32" autocomplete="off">
+        </div>
+        <div class="fld">
+          <label for="fbKind"><span data-i18n="fb_kind">Type</span></label>
+          <select id="fbKind"></select>
+        </div>
+      </div>
+      <div class="fld">
+        <label for="fbText"><span data-i18n="fb_text">Message</span></label>
+        <textarea id="fbText" rows="4" maxlength="1000" aria-describedby="fbCount"></textarea>
+      </div>
+      <div class="fbrow">
+        <span class="fbcount" id="fbCount"></span>
+        <button type="submit" class="btn primary" id="fbGo" data-i18n="fb_send">Send feedback</button>
+      </div>
+      <p class="fbmsg" id="fbMsg" role="status" aria-live="polite"></p>
+    </form>
+  </details>
+  <p class="srclink"><span data-i18n="source_code">Source code</span><span aria-hidden="true">: </span><a href="https://github.com/sunharvey5-pixel/AvengersBearHuntPlanner" target="_blank" rel="noopener noreferrer"><bdi>github.com/sunharvey5-pixel/AvengersBearHuntPlanner</bdi></a></p>
+</footer>
+</body>
+</html>
