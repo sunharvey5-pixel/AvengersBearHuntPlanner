@@ -3,43 +3,43 @@
 (function () {
   const T = {
     zh: {
-      ar_sub: "算出打对手该用哪套阵容，也能推荐防守阵容", ar_note_title: "显示 70%，实际可能只有 40%。为什么？", ar_note: "胜率来自简化模拟：出手节奏照 3 场真实回放量过，伤害公式没有官方资料。对手属性只比估算高 5%，结果就可能反过来。", ar_assume: "看看哪些地方可能不准", ar_hide: "收起", ar_attack: "攻打对手",
+      ar_sub: "算出打对手该用哪套阵容，也能推荐防守阵容", ar_note_title: "显示 70%，实际可能只有 40%。为什么？", ar_note: "胜率来自简化模拟：出手节奏照 10 场真实回放量过，伤害公式没有官方资料。对手属性只比估算高 5%，结果就可能反过来。", ar_assume: "看看哪些地方可能不准", ar_hide: "收起", ar_attack: "攻打对手",
       ar_attack_sub: "针对一个对手排阵", ar_defend: "防守阵容", ar_defend_sub: "让别人更难打赢你", ar_tip_title: "想涨排名？每天 {time} 结算，最后几分钟再打",
       ar_tip1: "结算时间：每天 {time}（你的当地时间），奖励只看那一刻的名次。最后 10 分钟内打完当天次数，别人就更难把你挤下去；怕来不及，提前半小时也行。", ar_tip2: "挑对手：进攻输了不扣分，但会用掉一次机会。先打比你弱、积分又比你高的人；没有合适的就换一批（可能要花钻石）。别打自己联盟的人。",
       ar_tip3: "看大师增益：战力显示绿色，只代表战力比你低，不含大师增益。点开对手，看弹窗最下面那两个等级。自己也要升：罗曼的「勇者无惧」和「万众瞩目」每级 +2% 攻击和生命，另外两个技能不影响战斗。", ar_tip4: "摆好防守：防守被打赢会扣分（有成员两场分别扣了 4 分和 5 分）。换了进攻阵容，防守也要跟着更新。", ar_mine_attack: "我的进攻阵容", ar_mine_defend: "我的防守阵容",
-      ar_mine_hint: "点头像，按顺序上阵。点两个位置可以互换。", ar_next: "点头像，放到：{slot}", ar_marked: "已选中{slot}：点另一个位置互换，或点头像换人", ar_full: "5 人已上阵。其他能用的英雄也点上，推荐时可以换上：点 1 下 ● 和主力一样强，2 下 ◐ 练了一半，3 下取消。",
+      ar_mine_hint: "点头像，按顺序上阵，位置和游戏里摆阵容的页面一样。点两个位置可以互换。", ar_next: "点头像，放到：{slot}", ar_marked: "已选中{slot}：点另一个位置互换，或点头像换人", ar_full: "5 人已上阵。其他能用的英雄也点上，推荐时可以换上：点 1 下 ● 和主力一样强，2 下 ◐ 练了一半，3 下取消。",
       ar_full_foe: "5 个位置已选满。左右和弹窗不一样时，点两个位置互换。", ar_empty: "空", ar_again: "重新选", ar_extra: "备选", ar_drop: "移除", ar_main: "和主力一样强", ar_half: "练了一半", ar_numbers: "英雄攻击（选填，填了准很多）",
       ar_numbers_hint: "最省事的填法：每个英雄只抄英雄面板上的「攻击」，防御、生命和技能等级会自动推算。不想抄，就点名字下面的按钮选练度，但误差会大很多。", ar_more: "防御、生命、讨伐技能、专属装备（选填）", ar_auto: "自动", ar_saved: "已自动保存在这台设备上", ar_unsaved: "浏览器不允许保存，关闭页面后数据会丢失",
       ar_restored: "已恢复你 {date} 填的数据，有变化记得更新", ar_export: "复制我的数据", ar_import: "粘贴数据", ar_clear: "清空", ar_clear_sure: "再点一次，确认清空", ar_paste: "把另一台设备上复制的数据粘贴到这里", ar_paste_go: "载入", ar_pasted: "已载入",
       ar_paste_bad: "这段内容不是 ArenaAssistant 的数据", ar_atk: "攻击", ar_def: "防御", ar_hp: "生命", ar_skill: "技能 {n}", ar_gear: "专属装备等级", ar_locked: "未解锁", ar_foe: "对手阵容",
-      ar_foe_hint: "点开对手，把弹窗里的 5 个英雄从左到右依次点上。战场上双方面对面，看起来左右相反；页面已经算进去了，不用自己调换。也可以先点下面的现成阵容，再照弹窗改左右。", ar_recent: "最近的对手", ar_recent_rates: "最近的对手（数字是方案 1 的估算胜率，先打高的）", ar_common: "攻略里的常见阵容", ar_slot0: "前排左", ar_slot1: "前排右", ar_slot2: "后排左",
+      ar_foe_hint: "点开对手，把弹窗里的 5 个英雄从左到右依次点上。战场上双方面对面，看起来左右相反；页面已经算进去了，不用自己调换。也可以先点下面的现成阵容，再照弹窗改左右。", ar_recent: "最近的对手", ar_recent_rates: "最近的对手（数字是方案 1 的估算胜率，先打高的）", ar_common: "竞技场里的真实阵容", ar_slot0: "前排左", ar_slot1: "前排右", ar_slot2: "后排左",
       ar_slot3: "后排中", ar_slot4: "后排右", ar_power: "阵容战力", ar_master_esc: "大师增益 1：护卫", ar_master_hero: "大师增益 2：英雄", ar_likeme: "和我一样", ar_versus_hint: "这四项很影响胜率。对手的都能在弹窗里查到：战力在上面；大师增益在最下面，从左到右是 1 和 2，没有的选 Lv0；专属装备要点放大镜，看每个英雄第一件装备上的「+数字」，选大概的平均值。自己的大师增益是大师罗曼的技能：1 是「勇者无惧」，2 是「万众瞩目」。",
       ar_details: "对手的技能、专属装备和属性（选填）", ar_raid: "会来打你的阵容", ar_raid_hint: "你的防守会和下面每套阵容对打，结果取平均。对手的练度按你练得最好的 5 个英雄算，而且会针对你调整左右站位。", ar_beaten: "加入打赢过你的阵容（选填）",
       ar_beaten_hint: "在竞技场「记录」里点摄像机图标看回放：画面下方、蓝色的一边是进攻你的人。照抄这 5 个英雄，选满后自动加入。别抄点头像看到的「防守阵容」，那不一定是打赢你的那套。", ar_beaten_list: "打赢过你的阵容", ar_run: "计算推荐阵容", ar_run_defend: "推荐防守阵容", ar_cancel: "取消", ar_progress: "正在计算… {p}%", ar_e_mine: "请选满自己的 5 个英雄。",
       ar_e_number: "{hero}：请填写有效的数字，或留空。", ar_e_foe: "请选满对手的 5 个英雄。", ar_e_power: "战力填得不对：请填有效数字（12.1M 可以照抄）。填了对手的，也要填自己的。", ar_e_load: "英雄数据加载失败，请刷新页面再试。", ar_plan: "方案 {n}", ar_win: "估算胜率",
       ar_hold: "同练度守住率", ar_near: "对手属性高 5% 时 {a}，低 5% 时 {b}", ar_range: "换不同假设时：{a} 至 {b}", ar_steady: "各组假设下都一样", ar_worst: "最怕这几套阵容", ar_go_yes: "可以打：对手属性就算比估算高 5%，估算胜率仍有 {a}。",
       ar_go_lean: "说不准，偏能赢：对手属性高 5% 时 {a}，低 5% 时 {b}。", ar_go_risk: "说不准，偏会输：对手属性高 5% 时 {a}，低 5% 时 {b}。", ar_go_no: "先别打：对手属性就算比估算低 5%，估算胜率也只有 {b}。换个对手，或换一批再看；快结算时还有次数，就挑胜率最高的打。",
-      ar_go_unknown: "还不能判断打不打得过：没填双方战力，这里把对手当成和你一样强。站位建议仍可参考。", ar_go_defend: "把方案 1 摆到竞技场右下角的「防守」里。", ar_no_master: "对手没填的大师增益或专属装备，按和你一样算。", ar_unusual: "前排不是两个盾兵，和多数攻略不同，请谨慎采用。",
+      ar_go_unknown: "还不能判断打不打得过：没填双方战力，这里把对手当成和你一样强。站位建议仍可参考。", ar_go_defend: "把方案 1 照着摆到竞技场右下角的「防守」里，左右和这里一样。别人点开你的头像，看到的左右会反过来，这是正常的。", ar_no_master: "对手没填的大师增益或专属装备，按和你一样算。", ar_unusual: "前排不是两个盾兵，和多数攻略不同，请谨慎采用。",
       ar_unstable: "结果不稳定：换一种假设，胜率或名次就会明显变化。请先小范围试打再决定。", ar_stale: "输入已修改，请重新计算。", ar_guessed: "你有 {n} 个英雄没填攻击，只按练度粗略估算。填上攻击，推荐会准很多。", ar_front: "前排平均坚持 {n} 秒", ar_control: "控制对手共 {n} 秒", ar_try: "换位试算",
       ar_try_hint: "点两个位置互换，或在下方更换英雄。", ar_tap_hint: "点两个位置可以互换。", ar_restore: "恢复我的阵容", ar_keep: "你的阵容就是方案 1，不用换。", ar_same: "这就是方案 1。", ar_close: "和方案 1 差不多，相差不到 5 个百分点。", ar_diff: "与方案 1 相差 {d} 个百分点",
       ar_use: "用这套试算", ar_adopt: "设为我的阵容", ar_copy: "复制对局", ar_copied: "已复制。打完填上输赢，发给管理员，可以帮忙校准。", ar_actual: "实际结果（胜 / 负）：", ar_us: "我方", ar_them: "对手", ar_est_tag: "估算",
-      ar_as1: "出手节奏和时限：游戏里没写，是照 3 场真实回放量的。大约每秒普攻一次；第一个技能开局 5 到 6 秒放，之后每 10 秒一次；盾兵和骑兵换目标时要先走约 2 秒。第二、三个技能只看清了马林的（约 5 秒一次），其他英雄照这个估算。时限没查到，这里 90 秒没打完，算进攻方输。", ar_as2: "先打谁：双方面对面，开局都先打正对面的前排。结果是进攻方的前排右、防守方的前排左，各要挨 3 个人打。前排倒下后，后排从这一侧或中间开始挨打，另一头的多半最后倒：进攻时是后排左，防守时是后排右。这些和 3 场真实回放都对得上。",
+      ar_as1: "出手节奏和时限：游戏里没写，是照 10 场真实回放量的。大约每秒普攻一次；第一个技能开局 5 到 6 秒放（耶格尔约 9 秒），之后每 10 秒一次；盾兵和骑兵换目标时要先走约 2 秒。第二、三个技能只看清了马林的（约 5 秒一次），其他英雄照这个估算。时限没查到，这里 90 秒没打完，算进攻方输。", ar_as2: "先打谁：双方面对面，开局都先打正对面的前排。在你摆阵容的页面上看，进攻和防守都一样：前排右要挨 3 个人打；前排倒下后，后排从右边或中间开始挨打，后排左多半最后倒（10 场真实回放里，防守方有 7 场是这样）。对手的弹窗左右相反：你的 3 个人先打的是他的前排左。",
       ar_as3: "没填的数值：防御和生命按英雄的基础比例从攻击推算；技能等级按练度推算（练得好的 5 级，差一些的 3 级或 2 级）；「练了一半」按主力的 75% 算。对手没填，就当作和你练得最好的 5 个英雄一样；填了双方战力，就把战力换算成属性：战力高 10%，属性大约只高 6%。", ar_as4: "大师增益：罗曼的「勇者无惧」每级给护卫 +2% 攻击和生命，「万众瞩目」每级给英雄 +2%，只在竞技场战斗里生效，也不算在战力里。对手的没填，就当作和你一样。",
-      ar_as5: "兵种克制：官方问答说竞技场里兵种没有优势，所以默认不算。有攻略说克制时伤害 +10%，只当作一种备选假设。", ar_as6: "护卫：每个英雄带 10 个（英雄 70 级起），攻击、防御、生命各是英雄的三分之一，不用另外填写。单体攻击打到谁，没有找到资料；这里让 1 个英雄分到的攻击和 6 个护卫一样多，和 3 场真实回放最接近。赫尔加会冲到护卫前面，3 场都是她先倒，所以她按 3 倍算。范围技能也会打到护卫。",
-      ar_as7: "专属装备：1、3、5、7、9 级提升竞技场用的讨伐技能；2、4、6、8、10 级提升远征技能，不影响竞技场。", ar_as8: "来打你的阵容：攻略里第 2、3 代的常见阵容，加上两套真实防守（官方 wiki 截图和联盟成员截图）。攻略多半没写左右，所以每套都会换成最克你的左右站位。",
-      ar_as9: "胜率和区间：胜率是 {n} 组假设的平均值，例如防御的作用更大或更小、英雄本人挨打更多或更少；区间是其中最低和最高的一组。胜率相差不到 3 个百分点时，优先推荐前排是两个盾兵的阵容。", ar_as10: "资料来源：技能和基础属性来自玩家网站 kingshotguide.com 和 kingshot.net。2026-12-30 在游戏里核对了全部 22 个英雄的技能，改正了 2 处；基础属性抽查了 9 个英雄，都对得上。只包含第 1 到 3 代英雄。",
+      ar_as5: "兵种克制：官方问答说竞技场里兵种没有优势，所以默认不算。有攻略说克制时伤害 +10%，只当作一种备选假设。", ar_as6: "护卫：每个英雄带 10 个（英雄 70 级起），攻击、防御、生命各是英雄的三分之一，不用另外填写。单体攻击打到谁，没有找到资料；这里让 1 个英雄分到的攻击和 6 个护卫一样多。护卫打出的伤害也比属性看上去小：这里盾兵和骑兵的护卫只算 25%，弓兵的算 60%。赫尔加会冲到护卫前面，常常最先倒，所以挨打按 3 倍算。这样算，和 10 场真实回放最接近。范围技能也会打到护卫。",
+      ar_as7: "专属装备：1、3、5、7、9 级提升竞技场用的讨伐技能；2、4、6、8、10 级提升远征技能，不影响竞技场。", ar_as8: "来打你的阵容：都是 2026 年 12 月底在一个竞技场里看到的真实阵容，有第 1、2 名的，其余大多打赢过真实的防守。打你的人能先看到你的防守，所以每套都会换成最克你的左右站位。",
+      ar_as9: "胜率和区间：胜率是 {n} 组假设的平均值，例如防御的作用更大或更小、英雄本人挨打更多或更少；区间是其中最低和最高的一组。胜率相差不到 3 个百分点时，优先推荐前排是两个盾兵的阵容。拿 10 场真实回放试算，胜方都算对了；但这些对局全是进攻方赢，还不能证明胜率的数字准。", ar_as10: "资料来源：技能和基础属性来自玩家网站 kingshotguide.com 和 kingshot.net。2026-12-30 在游戏里核对了全部 22 个英雄的技能，改正了 2 处；基础属性抽查了 9 个英雄，都对得上。只包含第 1 到 3 代英雄。",
       copied: "已复制", copy_fail: "复制失败，请手动复制。", inf: "盾兵", cav: "骑兵", arc: "弓兵",
     },
     en: {
       ar_sub: "Find the best lineup against an opponent, and a defense that is harder to beat", ar_note_title: "It says 70%, but it could be 40%. Why?",
-      ar_note: "Win rates come from a simplified simulation. Its timing was measured in three real replays, but no official source was found for the damage formula. If the opponent's stats are just 5% higher than estimated, the result can flip.",
+      ar_note: "Win rates come from a simplified simulation. Its timing was measured in ten real replays, but no official source was found for the damage formula. If the opponent's stats are just 5% higher than estimated, the result can flip.",
       ar_assume: "See what could be wrong", ar_hide: "Hide", ar_attack: "Attack", ar_attack_sub: "Lineup against one opponent", ar_defend: "Defense", ar_defend_sub: "Make yourself harder to beat",
       ar_tip_title: "Climb the ranking: rewards are set at {time}, so fight in the last minutes",
       ar_tip1: "Timing: rewards follow your rank at {time} your local time every day, and only that moment counts. If you use your battles in the last 10 minutes, others have less time to push you down. Half an hour earlier also works if you are busy.",
       ar_tip2: "Choosing opponents: losing an attack costs no points, only one attempt. Pick opponents who are weaker than you but have more points. If there are none, refresh (this may cost gems). Don't attack your own alliance.",
       ar_tip3: "Master Bonus: green Power only means lower Power, and Power leaves out the Master Bonus. Open the opponent and check the two levels at the bottom of the window. Raise yours too: Roman's Teacher of Champions and One Desire add 2% Attack and Health per level. His other two skills don't affect battles.",
       ar_tip4: "Your defense: you lose points when someone beats it (one member lost 4 and 5 points in two battles). Update your defense whenever your attack lineup changes.",
-      ar_mine_attack: "My attack lineup", ar_mine_defend: "My defense lineup", ar_mine_hint: "Tap portraits to place your heroes in order. Tap two positions to swap them.",
+      ar_mine_attack: "My attack lineup", ar_mine_defend: "My defense lineup", ar_mine_hint: "Tap portraits to place your heroes in order, in the same places as on the game's lineup screen. Tap two positions to swap them.",
       ar_next: "Tap a portrait to place at: {slot}", ar_marked: "{slot} selected: tap another position to swap, or a portrait to replace",
       ar_full: "All 5 are placed. Tap other heroes you can use, so the recommendation may swap them in: 1 tap ● as strong as my best, 2 taps ◐ half developed, 3 taps to remove.",
       ar_full_foe: "All 5 positions are filled. If left and right differ from the window, tap two positions to swap them.", ar_empty: "Empty", ar_again: "Start over", ar_extra: "Reserve", ar_drop: "Remove",
@@ -51,7 +51,7 @@
       ar_paste_bad: "This text isn't ArenaAssistant data", ar_atk: "Attack", ar_def: "Defense", ar_hp: "Health", ar_skill: "Skill {n}", ar_gear: "Exclusive gear level", ar_locked: "Locked",
       ar_foe: "Opponent lineup",
       ar_foe_hint: "Open the opponent and tap the 5 heroes in the Defensive Lineup window from left to right. In battle the two sides face each other, so left and right look reversed. The page already takes care of that. You can also start from a ready-made lineup below and correct left and right.",
-      ar_recent: "Recent opponents", ar_recent_rates: "Recent opponents (estimated win rate of option 1; fight the highest first)", ar_common: "Common lineups from guides", ar_slot0: "Front left",
+      ar_recent: "Recent opponents", ar_recent_rates: "Recent opponents (estimated win rate of option 1; fight the highest first)", ar_common: "Real lineups from the arena", ar_slot0: "Front left",
       ar_slot1: "Front right", ar_slot2: "Back left", ar_slot3: "Back middle", ar_slot4: "Back right", ar_power: "Lineup Power", ar_master_esc: "Master Bonus 1: escorts",
       ar_master_hero: "Master Bonus 2: heroes", ar_likeme: "Same as me",
       ar_versus_hint: "These four matter a lot. The opponent's are all in their window. Power is at the top. The Master Bonus is at the bottom, 1 and 2 from left to right (Lv0 if one is missing). For exclusive gear, tap the magnifier: each hero's first item shows a number with a +, so choose the rough average. Your own Master Bonus comes from skills of Master Roman: 1 is Teacher of Champions, 2 is One Desire.",
@@ -68,7 +68,7 @@
       ar_go_risk: "Uncertain, leaning towards a loss: {a} if the opponent's stats are 5% higher, {b} if 5% lower.",
       ar_go_no: "Not yet: even if the opponent's stats are 5% lower than estimated, the estimated win rate is only {b}. Choose another opponent or refresh. If you still have battles left near the end, take the one with the highest win rate.",
       ar_go_unknown: "Can't tell yet whether you can win: without both Powers, the opponent counts as strong as you. The positions are still useful.",
-      ar_go_defend: "Set option 1 as your defense in the arena (bottom right).", ar_no_master: "Master Bonus or exclusive gear levels left blank for the opponent count as the same as yours.",
+      ar_go_defend: "Set option 1 as your defense in the arena (bottom right), left and right exactly as shown here. Others see it mirrored when they tap your portrait. That is normal.", ar_no_master: "Master Bonus or exclusive gear levels left blank for the opponent count as the same as yours.",
       ar_unusual: "Without two infantry in front, this differs from most guides. Use it with care.",
       ar_unstable: "Unstable result: the win rate or ranking changes noticeably under other assumptions. Try it in a few battles before relying on it.", ar_stale: "Inputs changed. Calculate again.",
       ar_guessed: "{n} of your heroes have no Attack and are only roughly estimated. Enter Attack for a much better recommendation.", ar_front: "Front row lasts {n} s on average",
@@ -77,15 +77,15 @@
       ar_close: "About the same as option 1: less than 5 percentage points apart.", ar_diff: "{d} percentage points compared with option 1", ar_use: "Try this lineup", ar_adopt: "Use as my lineup",
       ar_copy: "Copy battle", ar_copied: "Copied. After the battle, add the result and send it to the administrator to help calibrate this tool.", ar_actual: "Actual result (win / loss):", ar_us: "Mine",
       ar_them: "Opponent", ar_est_tag: "estimated",
-      ar_as1: "Timing and time limit: the game doesn't show them, so three real replays were measured. There is about one basic attack a second. The first skill comes after 5 to 6 seconds and then every 10 seconds. Infantry and cavalry walk for about 2 seconds to reach a new target. Of the second and third skills, only Marlin's could be timed (about every 5 seconds), and other heroes are assumed to be the same. No time limit was found. Here the attacker loses after 90 seconds.",
-      ar_as2: "Who attacks whom: the two sides face each other, and everyone starts with the front hero opposite. As a result, 3 enemies start on the attacker's front right and on the defender's front left. Once the front row falls, the back row is attacked from that side or from the middle. The hero at the other end usually lasts longest: back left when attacking, back right when defending. All of this agrees with three real replays.",
+      ar_as1: "Timing and time limit: the game doesn't show them, so ten real replays were measured. There is about one basic attack a second. The first skill comes after 5 to 6 seconds (Jaeger's after about 9) and then every 10 seconds. Infantry and cavalry walk for about 2 seconds to reach a new target. Of the second and third skills, only Marlin's could be timed (about every 5 seconds), and other heroes are assumed to be the same. No time limit was found. Here the attacker loses after 90 seconds.",
+      ar_as2: "Who attacks whom: the two sides face each other, and everyone starts with the front hero opposite. On the screens where you set up your lineups, attack and defense work the same way: 3 enemies start on your front right. Once the front row falls, the back row is attacked from the right or from the middle, and back left usually lasts longest (it did for 7 of 10 defenders in real replays). The opponent's window is mirrored: there, 3 of your heroes start on the front left.",
       ar_as3: "Blank values: Defense and Health follow from Attack, in the ratio of the hero's base stats. Skill levels follow from development (5 for well-developed heroes, 3 or 2 for others), and half developed means 75% of your best. An opponent without numbers counts as developed as your five best heroes. When you enter both Powers, they are converted into stats: 10% more Power means only about 6% better stats.",
       ar_as4: "Master Bonus: two of Roman's skills. Each level gives +2% Attack and Health: Teacher of Champions to escorts, One Desire to heroes. They work in arena battles only, and Power doesn't include them. If the opponent's levels are blank, they count as the same as yours.",
       ar_as5: "Troop types: the official FAQ says no type has an advantage in the arena, so none is counted by default. Some guides say +10% damage, which is only one of the other assumptions tried.",
-      ar_as6: "Escorts: every hero brings 10 (from hero level 70), each with a third of the hero's Attack, Defense and Health, so there is nothing extra to enter. No source says whom a single-target attack hits. Here a hero draws as many of these hits as 6 escorts, which comes closest to three real replays. Helga rides ahead of her escorts and fell first in all three, so she draws three times as many. Area skills hit escorts too.",
+      ar_as6: "Escorts: every hero brings 10 (from hero level 70), each with a third of the hero's Attack, Defense and Health, so there is nothing extra to enter. No source says whom a single-target attack hits. Here a hero draws as many of these hits as 6 escorts. Escorts also deal less damage than their stats suggest: 25% is counted for infantry and cavalry, and 60% for archers. Helga rides ahead of her escorts and often falls first, so she draws three times as many hits. With these values the simulation comes closest to ten real replays. Area skills hit escorts too.",
       ar_as7: "Exclusive gear: levels 1, 3, 5, 7 and 9 raise the Conquest skill used in the arena. Levels 2, 4, 6, 8 and 10 raise the Expedition skill, which has no effect here.",
-      ar_as8: "Lineups that attack you: common generation 2 and 3 lineups from guides, plus two real defenses (screenshots from the official wiki and from an alliance member). Most guides don't mention left and right, so each lineup takes the left-right order that works best against you.",
-      ar_as9: "Win rate and range: the win rate is the average over {n} sets of assumptions, such as Defense counting for more or less and heroes taking more or fewer of the hits. The range shows the lowest and highest of them. If win rates are less than 3 percentage points apart, a lineup with two infantry in front is recommended first.",
+      ar_as8: "Lineups that attack you: real lineups seen in one arena at the end of December 2026. Two belong to ranks 1 and 2, and most of the others have beaten a real defense. Attackers can look at your defense first, so each lineup takes the left-right order that works best against you.",
+      ar_as9: "Win rate and range: the win rate is the average over {n} sets of assumptions, such as Defense counting for more or less and heroes taking more or fewer of the hits. The range shows the lowest and highest of them. If win rates are less than 3 percentage points apart, a lineup with two infantry in front is recommended first. In ten real replays the winner was right every time. The attacker had won all of them, though, so this doesn't prove that the percentages are right.",
       ar_as10: "Sources: skills and base stats come from the fan sites kingshotguide.com and kingshot.net. On 2026-12-30 the skills of all 22 heroes were checked in the game and two details were corrected; the base stats of nine heroes were checked too, and all matched. Only generation 1 to 3 heroes are included.",
       copied: "Copied", copy_fail: "Couldn't copy. Please copy it manually.", inf: "Infantry", cav: "Cavalry", arc: "Archers",
     },
@@ -397,6 +397,10 @@
     if (errors.some(([, , side]) => side === "ar_them")) byId("foeNumbers").open = true;
   }
 
+  // Own lineups are always shown the way the game shows them where they are set up. For a defense that is the mirror image of the order
+  // that the engine works with. seen() turns one into the other, both ways.
+  const seen = (team, defending) => (defending ? ENGINE.mirror(team) : team);
+
   // ---------- Search in short slices, so the page keeps responding
   function stopJob() {
     if (!job) return;
@@ -420,7 +424,7 @@
     const foe = { ids: them.ids.slice(), power: digitsOf(them.power), master: them.master.slice(), gear: them.gear };
     if (!input.defending) vs = STORE.remember(vs, foe);
     saveNow();
-    const it = ENGINE.search(input.pool, input.foes, { lineup: input.ours, defending: input.defending });
+    const it = ENGINE.search(input.pool, input.foes, { lineup: seen(input.ours, input.defending), defending: input.defending });
     const me = job = { timer: 0 };
     const from = [0, 0, 40, 65], span = [0, 40, 25, 35];
     showProgress(0);
@@ -435,7 +439,8 @@
         return;
       }
       stopJob();
-      found = { ...input, ...r.value };
+      const plan = ({ lineup, result }) => ({ lineup: seen(lineup, input.defending), result });
+      found = { ...input, ...r.value, best: r.value.best.map(plan), current: plan(r.value.current) };
       stale = false;
       if (!input.defending) { rates.set(STORE.foe(foe), found.best[0].result.win); renderQuick(); }
       setTrial(found.current);
@@ -453,7 +458,7 @@
   function retry() {
     trial.picked = null;
     const listed = [found.current, ...found.best].find(matches);
-    trial.result = listed ? listed.result : ENGINE.assess(lineupOf(trial.ids), found.foes, found.defending);
+    trial.result = listed ? listed.result : ENGINE.assess(seen(lineupOf(trial.ids), found.defending), found.foes, found.defending);
   }
   const near = (r) => ({ a: rate(r.near[0]), b: rate(r.near[1]) });
   const winLine = (r) => el("span", { class: "awin" }, el("small", { text: t(found.defending ? "ar_hold" : "ar_win") + " " }), rate(r.win));

@@ -3,7 +3,8 @@
 // Example: AA1 d=20261230 us=howard.zoe.jabel.marlin.quinn def=.... p=8744106/howard.zoe.jabel.marlin.quinn m=3.2.6 h=marlin/5200///543/7/1 vs=eric.zoe.jaeger.petra.amadeus/12100000/7.5.10
 //   d    day of the last change; p: own Power and the lineup that it belongs to
 //   m    own levels: Master Bonus for heroes.escorts, then the exclusive gear level of heroes without their own one, when given
-//   us   own attack lineup in slot order; an empty slot stays empty between the dots; def: own defense lineup
+//   us   own attack lineup in slot order; an empty slot stays empty between the dots
+//   def  own defense lineup, left and right as on the page where the game sets it up
 //   h    one own hero: id/Attack/Defense/Health/skill levels ("-" when not set)/exclusive gear/flags (1: reserve, 2: half developed)
 //   vs   opponents met lately, newest first: lineup/Power/levels as in m; by: lineups that beat the own defense
 (function (root, factory) {

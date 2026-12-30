@@ -13,15 +13,15 @@
     step: 0.1,            // Simulation step in seconds.
     timeLimit: 90,        // Unknown in-game limit. A timeout counts as an attacker loss (timeoutScore).
     timeoutScore: 0,
-    // Timing in seconds, measured in three replays (2026-12-30); see test_matches_recorded_battles.
+    // Timing in seconds, measured in ten replays (watched on 2026-12-30 and 31); see test_matches_recorded_battles.
     attackInterval: 1.07, // Between basic attacks at +0% attack speed: 1.0 was seen with the +7% of Zoe.
-    escortInterval: 1.3,  // The same for escorts. Not measured: 1.3 comes closest to how long the three battles took, 1.07 and 1.5 are close.
+    escortInterval: { inf: 1.15, cav: 1.15, arc: 0.83 },  // The same for escorts. Seen for cavalry and archers; infantry is taken to be like cavalry.
     begin: { arc: 0.7, front: 1.3, back: 2.7 },  // The first basic attack: archers shoot at once, the others walk up from their row.
     walk: 2,              // Infantry and cavalry need this long to reach the next squad. Archers stay where they are.
-    // Skill 1, 2, 3 and exclusive-gear skill, when the source gives no interval. All first skills were cast at 5-6 s and again 10 s later,
-    // Marlin's second skill at 3.6 s and then every 5 s. Other second and third skills could not be told apart in the replays.
+    // Skill 1, 2, 3 and exclusive-gear skill, when the source gives no interval. First skills were cast at 5-6 s and again 10 s later (only
+    // Jaeger's later, see first), Marlin's second skill at 3.6 s and then every 5 s. Other second and third skills could not be told apart.
     cooldown: [10, 5, 5, 10],
-    firstCast: [6, 3.6, 3.6, 6],
+    firstCast: [5.5, 3.6, 3.6, 5.5],
     castTime: [2, 1.07, 1.07, 1.07],  // A cast takes the place of basic attacks for this long.
     attackMultiplier: 1,  // Basic attack damage as a multiple of Attack.
     counter: 0,           // Extra damage for Infantry > Cavalry > Archers > Infantry. The official arena FAQ says that no troop type has
@@ -32,16 +32,22 @@
     // hero gear and exclusive gear keep the same ratio, so the hero screen is enough to work them out.
     escorts: 10,
     escortShare: 1 / 3,
+    // Share of the damage of their attacks that counts. With all of it, battles end too early and the winners lose too much. Of all the
+    // changes tried, only a lower value for infantry and cavalry also held in replays that it was not fitted to (0.15 to 0.4 are equally
+    // good). For archers 0.5 to 0.65 is about right. Why escorts do so little is unknown.
+    escortDamage: { inf: 0.25, cav: 0.25, arc: 0.6 },
     heroWeight: 6,        // A single-target attack picks one unit of a squad, and the hero counts as this many escorts. No source says how
-                          // many; 3 to 8 come closest to when the heroes fell in the replays, 10 and more do not.
+                          // many; with about this many the heroes fell when they did in the replays, with 3 or with 10 less so.
     spill: [0.7, 0.2],    // Share of an area skill that also reaches the other squads in the target's row: front row, back row.
-    // Slots: 0 front left, 1 front right, 2 back left, 3 back middle, 4 back right, always as players see their own formation. The
-    // Defensive Lineup window lists the heroes in this order. In a battle the two sides face each other, so one side's left meets the
-    // other side's right (the owner's window compared with a replay of the same defense, 2026-12-30).
+    // Slots: 0 front left, 1 front right, 2 back left, 3 back middle, 4 back right, for both sides as they stand when they face the
+    // enemy. The page for the attack lineup and the Defensive Lineup window, which everyone can open, list the heroes in this order.
+    // The page where players set up their own defense shows the mirror image, as an attacker sees it: see mirror() in arena-engine.js.
+    // One defense was compared in all three places: that page, the window and a replay (2026-12-30).
+    // In a battle the two sides face each other, so one side's left meets the other side's right.
     // Everyone opens on the front hero opposite. The back middle is equally close to both and takes the one on the right of the
-    // attacker's screen, on both sides (three replays; Conquest Lab, targeting guide, 2026-07-16). So three enemies open on the
-    // attacker's front right and on the defender's front left. The back row falls from that side as well: in three of the four back
-    // rows that broke in the replays, the far end lasted longest.
+    // attacker's screen, on both sides (seen in replays; Conquest Lab, targeting guide, 2026-07-16). So three enemies open on the
+    // attacker's front right and on the defender's front left. The defender's back row falls from that side as well: in seven of ten
+    // replays the far end lasted longest.
     targets: {
       attacker: [[1, 0, 2, 3, 4], [0, 1, 2, 3, 4], [1, 0, 2, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4]],
       defender: [[1, 0, 4, 3, 2], [0, 1, 4, 3, 2], [1, 0, 4, 3, 2], [1, 0, 4, 3, 2], [0, 1, 4, 3, 2]],
@@ -57,13 +63,14 @@
   // of gear Power. growing: exponent for heroes who are not there yet (with four stars: 0.65 of the Power, 0.79 of the stats). The four
   // Rare heroes could not be read; their skills are taken to be worth as much as those of Epic heroes.
   const POWER = { size: { inf: 3330, cav: 2220, arc: 1665 }, hero: 87840, skill: [22560, 33840], gear: 0.428, growing: 0.55 };
-  // Changes to the assumptions, to show how much a result depends on them. Two of the four back rows in the replays broke in the middle
-  // first, so half of all sets start there; the others, with the default, keep the order above.
+  // Changes to the assumptions, to show how much a result depends on them. The first of the defender's back row to fall in the ten
+  // replays was the near end four times, the middle three times, both at once twice and the far end once. So half of all sets start in
+  // the middle; the others, with the default, keep the order above.
   const from = (table) => table.map(([a, b, near, middle, far]) => [a, b, middle, near, far]);
   const targets = { attacker: from(ASSUMPTIONS.targets.attacker), defender: from(ASSUMPTIONS.targets.defender) };
   const VARIANTS = [
-    { targets }, { cooldown: [10, 8, 8, 10], firstCast: [6, 5.8, 5.8, 6] }, { targets, walk: 3 }, { defenseScale: 0.7 }, { targets, defenseScale: 1.4 },
-    { heroWeight: 3 }, { targets, heroWeight: 10 }, { spill: [0.4, 0] }, { targets, spill: [1, 0.5] }, { targets, escortInterval: 1.07 }, { counter: 0.10 },
+    { targets }, { cooldown: [10, 8, 8, 10], firstCast: [5.5, 5.8, 5.8, 5.5] }, { targets, walk: 3 }, { defenseScale: 0.7 }, { targets, defenseScale: 1.4 },
+    { heroWeight: 3 }, { targets, heroWeight: 10 }, { spill: [0.4, 0] }, { targets, spill: [1, 0.5] }, { targets, escortDamage: { inf: 0.5, cav: 0.5, arc: 0.6 } }, { counter: 0.10 },
   ];
 
   // Level tables hold Lv1-Lv5 percentages; for gear that is the Conquest skill level, reached at gear level 1, 3, 5, 7, 9.
@@ -73,7 +80,9 @@
   // Ally targets: self, weakest, allies. Heals and stats reach heroes only; a buff also reaches their escorts.
   // Passive effects: stat, rescue (one-time heal), struck (stacks when hit), every (each N basic attacks), onhit (each basic attack).
   // with: n casts the skill together with skill n; mark adds a share of that skill's damage to its main target.
-  // ahead: how many times more often hits find a hero who rides ahead of the escorts. Helga was the first to fall in all three replays.
+  // first: seconds until the first cast, when a replay showed another time than ASSUMPTIONS.firstCast.
+  // ahead: how many times more often hits find a hero who rides ahead of the escorts. Helga was the first to fall in 8 of the 13 front
+  // rows that she stood in, and three times comes closest to when she fell.
   // guess lists details that the source leaves open and that were filled in here.
   const D = (v, to, more) => Object.assign({ t: "dmg", v, to }, more);
   const stat = (name, v, more) => ({ t: "stat", stat: name, v, to: "self", ...more });
@@ -162,7 +171,7 @@
       passive("Superior Techniques", { s: spd30 }, [stat("spd", "s")]),
     ], gear: passive("Fearless Advance", { a: [6, 12, 16, 20, 24] }, [stat("atk", "a")]) },
     jaeger: { stats: [4045, 3330, 24974], skills: [
-      active("Fatal Attraction", { d: [160, 176, 192, 208, 224] }, [D("d", "area"), { t: "stun", s: 2, to: "area" }]),
+      active("Fatal Attraction", { d: [160, 176, 192, 208, 224] }, [D("d", "area"), { t: "stun", s: 2, to: "area" }], { first: 9 }),
       active("Game of Chance", { d: [220, 240, 260, 280, 300] }, [{ t: "either", p: 50, a: D("d", "one"), b: { t: "heal", v: 50, to: "foe" } }], { guess: "even odds" }),
       active("Rumormonger", { a: up30 }, [{ t: "amp", v: "a", s: 3, to: "one" }], { guess: "single target" }),
     ], gear: active("Sound of Silence", { s: [3, 3.5, 4, 4.5, 5], d: [220, 240, 260, 280, 300] }, [{ t: "silence", s: "s", to: "one" }, D("d", "one")], { guess: "even steps between levels 1 and 5" }) },
@@ -193,20 +202,22 @@
       active("Target Lock", { a: up30 }, [{ t: "mark", v: "a" }], { with: 0 }),
     ] },
   };
-  // Lineups that guides recommend for generation 2 and 3 kingdoms, front row first, and real defenses in the order of the game's window.
-  // Guides name the rows but rarely left and right, so there the order inside a row is the one in which each guide lists the heroes.
-  // The first eight also serve as the attackers that a defense is tested against.
+  // Real defenses in a generation 3 kingdom, in the order of the game's Defensive Lineup window: read in the game on 2026-12-30 and 31,
+  // each one from another player. The first eight also serve as the attackers that a defense is tested against: ranks 1 and 2, five sets
+  // of heroes that beat a defense of the owner, and one that did so with another hero in Saul's place.
   const COMMON = [
-    "eric amadeus petra jaeger marlin",   // kingshotmastery.com arena guide, generation 3, high spender
-    "amadeus eric petra marlin hilde",    // a real defense at 1,191 points in the official wiki's screenshot (heroes read off the portraits)
-    "zoe amadeus petra marlin hilde",     // a real defense with 14.8M Power, from an alliance member's screenshot, 2026-12-30
-    "zoe eric petra marlin jaeger",       // kingshotmastery.com, generation 3, low spender
-    "howard zoe petra marlin jabel",      // kingshotmastery.com and u7buy.com, generation 3, free to play
-    "petra howard zoe jabel jaeger",      // game-inform.com/king134, generation 3, free to play
-    "howard helga marlin jabel jaeger",   // game-inform.com/king134, generation 3, spender
-    "amadeus helga saul marlin jabel",    // kingshotmastery.com, generation 2, high spender
-    "howard zoe marlin jabel chenko",     // kingshotmastery.com, generation 2, free to play
-    "petra eric amadeus marlin hilde",    // a real defense with 27.2M Power and 1,212 points, from the same member, 2026-12-30
+    "eric amadeus jaeger petra marlin",   // rank 1; the same heroes at rank 3
+    "zoe amadeus marlin jaeger petra",    // rank 2
+    "eric zoe petra marlin amadeus",      // 12.6M Power
+    "zoe amadeus petra marlin saul",      // 16.6M
+    "zoe amadeus petra marlin hilde",     // 14.8M
+    "eric helga hilde jaeger jabel",      // 11.3M
+    "zoe amadeus jabel marlin helga",     // 11.0M
+    "zoe helga saul marlin petra",        // 10.4M
+    "zoe petra hilde marlin jabel",       // rank 4; the same heroes at rank 5, with Jabel in front
+    "petra eric amadeus marlin hilde",    // 27.2M
+    "zoe petra diana marlin jabel",       // 9.2M
+    "howard zoe hilde marlin jabel",      // 8.3M
   ].map((ids) => ids.split(" "));
   return { ASSUMPTIONS, VARIANTS, MASTER, POWER, COMMON, HEROES };
 });

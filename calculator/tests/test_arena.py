@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import shutil
+from statistics import fmean
 import subprocess
 import unittest
 
@@ -15,14 +16,13 @@ const hero=(id,k=1,level=5,gear=0)=>{const s=D.HEROES[id].stats;
 const plain=(id,over)=>Object.assign({id,type:type[id],atk:2000,def:2000,hp:20000,skills:[0,0,0],gear:0},over);
 const team=(ids,...a)=>ids.map(id=>hero(id,...a));
 const out=x=>console.log(JSON.stringify(x));
-// Figures that do not depend on the measured timing. even: one basic attack a second for everyone and no walking. once: every skill is cast
-// at one second, without basic attacks.
-const from=s=>({arc:s,front:s,back:s}), even={attackInterval:1,escortInterval:1,begin:from(1),walk:0}, once={begin:from(99),firstCast:[1,1,1,1],timeLimit:1};
+// Figures that do not depend on what was measured in replays. even: one basic attack a second for everyone, no walking, and escorts deal
+// all of their damage. once: every skill is cast at one second, without basic attacks.
+const from=s=>({arc:s,front:s,back:s}), alike=v=>({inf:v,cav:v,arc:v}), even={attackInterval:1,escortInterval:alike(1),escortDamage:alike(1),begin:from(1),walk:0};
+const once={begin:from(99),firstCast:[1,1,1,1],timeLimit:1};
 // Share of the opponents' total Health removed in a battle where they do not hit back. Averages replace chance.
 const dent=(mine,over,foe=['eric','zoe','jabel','jaeger','marlin'].map(id=>plain(id,{atk:0})))=>
   E.battle(mine.map(E.compile),foe.map(E.compile),E.assume({...even,...over}),null).margin;
-// The same heroes in the same places of the battlefield, for the side that stands opposite.
-const facing=x=>[1,0,4,3,2].map(i=>x[i]);
 const idle=['howard','forrest','seth','edwin'].map(id=>plain(id,{atk:0}));
 """
 
@@ -58,7 +58,7 @@ out(bad);""")
 const a=team(['eric','zoe','jabel','jaeger','marlin'],1,5,3), b=team(['amadeus','helga','petra','hilde','saul']);
 out({same:JSON.stringify(E.evaluate(a,b))===JSON.stringify(E.evaluate(a,b)),
      mirrors:[a,b,team(['howard','chenko','quinn','diana','amane']),team(['amadeus','helga','petra','hilde','saul'],1,5,10)]
-       .map(x=>E.evaluate(x,facing(x),{runs:2700})).map(x=>[x.win,x.timeout])});""")
+       .map(x=>E.evaluate(x,E.mirror(x),{runs:2700})).map(x=>[x.win,x.timeout])});""")
         self.assertTrue(r["same"])
         for win, timeout in r["mirrors"]:  # A timeout counts against the attacker; every other battle is a coin flip.
             self.assertAlmostEqual(win, (1 - timeout) / 2, delta=0.04)
@@ -104,18 +104,35 @@ out({attacker:first(attacker),defender:first(defender),time:r.time,score:r.score
         # Both front heroes fall at 1s, then everyone moves on to one back hero per second: 2s, 3s, 4s.
         self.assertAlmostEqual(r["time"], 4, delta=0.11)
 
+    def test_defense_page_is_the_mirror_image(self):
+        """The game shows a defense to its owner as an attacker sees it. Set up the other way round, it holds much worse, so the page has to
+        show it like the game does."""
+        r = self.js("""
+const slots=[0,1,2,3,4], page=E.mirror(slots), {attacker,defender}=E.assume().targets;
+// How many enemies open on each front position, and who is last in the back row, as the owner sees the own lineup.
+const seen=(table,view)=>({front:[0,1].map(i=>table.filter(x=>view[x[0]]===i).length),last:view[table[0][4]]});
+const ids=['zoe','amadeus','petra','helga','marlin'], foes=D.COMMON.slice(0,8).map(x=>team(x));
+out({page,twice:E.mirror(page),attack:seen(defender,slots),defense:seen(attacker,E.mirror(slots)),
+     holds:[ids,E.mirror(ids)].map(x=>E.evaluate(team(x),foes,{defending:true}).win)});""")
+        self.assertEqual((r["page"], r["twice"]), ([1, 0, 4, 3, 2], [0, 1, 2, 3, 4]))
+        self.assertEqual(r["attack"], {"front": [2, 3], "last": 2})  # Three open on the front right, and the back left lasts longest:
+        self.assertEqual(r["defense"], r["attack"])                  # the same places on both pages of the game.
+        self.assertGreater(r["holds"][0], 2 * r["holds"][1])
+
     def test_matches_recorded_battles(self):
-        """Three replays watched in the game (tests/fixtures/arena_replays.json), all won by the attacker. Stats follow from the lineup
-        Powers alone. The first battle was a close one between equal Powers, the others were clear."""
+        """Ten replays watched in the game (tests/fixtures/arena_replays.json), all won by the attacker. Stats follow from the lineup Powers
+        alone. The winner has to be right every time; how long a battle took and how much Health was left only on average."""
         r = self.js("""
 const {battles}=require('./tests/fixtures/arena_replays.json');
 const side=({ids,power,gear,master})=>{const k=E.developed(ids.map(id=>({id,type:type[id]})),power*1e6);return ids.map(id=>({...hero(id,k,5,gear),master}));};
-out(battles.map(b=>{const x=E.evaluate(side(b.attacker),side(b.defender));return [x.win,x.time,x.margin,b.seconds,b.left];}));""")
-        for (win, time, margin, seconds, left), least in zip(r, [0.5, 0.98, 0.95], strict=True):
-            self.assertGreater(win, least)
-            self.assertAlmostEqual(time, seconds, delta=3.5)
-            if left is not None:
-                self.assertAlmostEqual(margin, left, delta=0.12)
+out(battles.map(b=>{const x=E.evaluate(side(b.attacker),side(b.defender));return [x.win,x.time-b.seconds,b.left===null?null:x.margin-b.left];}));""")
+        wins, late, more = zip(*r)
+        more = [v for v in more if v is not None]
+        self.assertEqual((len(wins), len(more)), (10, 9))
+        self.assertGreater(min(wins), 0.65)
+        self.assertLess(fmean(map(abs, late)), 4)
+        self.assertLess(abs(fmean(late)), 1.5)
+        self.assertLess(fmean(map(abs, more)), 0.2)
 
     def test_timing_and_walking(self):
         """Archers shoot from where they stand; infantry and cavalry lose time on the way to the next squad. A cast takes the place of

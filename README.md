@@ -62,7 +62,7 @@ The suite contains 136 tests covering allocation, the arena simulation, stat con
 - `calculator/heroes.json`: hero metadata and verified skill classifications.
 - `calculator/stats.json`: gear, gem, master, and pet conversion tables.
 - `calculator/allocator.py`: shared allocation solvers and damage scenarios.
-- `calculator/tests/fixtures/`: sample input, a frozen allocation baseline for regression tests, and three recorded arena battles.
+- `calculator/tests/fixtures/`: sample input, a frozen allocation baseline for regression tests, and ten recorded arena battles.
 
 Member records, feedback, databases, credentials, logs, temporary URLs, backups, and machine-specific deployment state are excluded from Git. Source code is publicly readable; administrator access to a running instance remains private.
 

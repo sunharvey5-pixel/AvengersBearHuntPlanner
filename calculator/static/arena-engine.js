@@ -23,6 +23,9 @@
     };
   }
   const assume = (over) => Object.assign({}, data.ASSUMPTIONS, over);
+  // The page where players set up their defense shows it as an attacker sees it, so left and right trade places. Lineups here are always in
+  // the order of ASSUMPTIONS.targets; this turns one into the other, both ways.
+  const mirror = (team) => [1, 0, 4, 3, 2].map((slot) => team[slot]);
   // Hits spread over the whole escort group, so its escorts fall late and close together: with a quarter of their Health left, 9 of 10
   // still stand (18 of 20 in a replay). hp: the Health of the group, counted in escorts.
   const escortsUp = (hp, all) => all * (1 - Math.exp(-10 * hp / all));
@@ -52,7 +55,7 @@
         const cast = byIndex[skill.with];
         for (const e of effects) if (cast && e.t === "mark") Object.assign(e, { t: "dmg", v: cast.effects[0].v * e.v / 100, to: "one" });
         if (cast) cast.effects.push(...effects);
-        else if (skill.with === undefined) c.casts.push(byIndex[i] = { cd: skill.cd || 0, index: i, effects });
+        else if (skill.with === undefined) c.casts.push(byIndex[i] = { cd: skill.cd || 0, first: skill.first || (skill.cd || 0) / 2, index: i, effects });
         continue;
       }
       for (const e of effects) {
@@ -73,7 +76,7 @@
     const begin = (c, slot) => (c.type === "arc" ? A.begin.arc : slot < 2 ? A.begin.front : A.begin.back);
     const add = (team, side) => team.forEach((c, slot) => units.push({
       c, side, slot, hp: c.hp, atk: 0, spd: 0, def: 0, dmg: 0, red: 0, crit: 0, heal: 0, luck: 0,
-      next: begin(c, slot), aim: null, cds: c.casts.map((s) => (s.cd ? s.cd / 2 : A.firstCast[s.index])),
+      next: begin(c, slot), aim: null, cds: c.casts.map((s) => s.first || A.firstCast[s.index]),
       stun: 0, silence: 0, amp: 0, ampT: 0, slow: 0, slowT: 0, weak: 0, weakT: 0, bAtk: 0, bAtkT: 0, bSpd: 0, bSpdT: 0,
       grow: 0, stacks: c.struck.map(() => ({ n: 0, until: 0, gain: 0 })), hits: 0, rescued: false, inDmg: 0, inHeal: 0, touched: false, died: -1, control: 0,
       // n: escorts still standing. hp: the Health of the whole group, counted in escorts. lost: this step's losses.
@@ -238,8 +241,8 @@
           if (x) turnTo(u, g, x);
           if (x && g.next <= EPS) {
             const odds = heroOdds(x);
-            g.next += A.escortInterval;
-            strike(u, x, u.c.escAtk * part * Math.max(0, 1 + force(g)), g.n * odds, g.n * (1 - odds));
+            g.next += A.escortInterval[u.c.type];
+            strike(u, x, u.c.escAtk * part * A.escortDamage[u.c.type] * Math.max(0, 1 + force(g)), g.n * odds, g.n * (1 - odds));
           }
         }
         if (u.hp <= 0 || u.stun > soon) continue;
@@ -501,5 +504,5 @@
   function estimateStats(id, lineup, lead = 1) {
     return STATS.map((k, i) => Math.round(data.HEROES[id].stats[i] * mean(lineup.map((f) => f[k] / data.HEROES[f.id].stats[i])) * lead));
   }
-  return { battle, compile, evaluate, assess, SETS, search, recommend, fill, strongest, developed, estimateStats, assume, escortsUp, rng };
+  return { battle, compile, evaluate, assess, SETS, search, recommend, mirror, fill, strongest, developed, estimateStats, assume, escortsUp, rng };
 });
