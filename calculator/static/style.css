@@ -197,6 +197,12 @@ details[open].adv > summary::after, details[open].sgroup > summary::after { tran
 .language-picker select:hover { background-color: rgba(255, 255, 255, .17); }
 .language-picker select:focus { border-color: #fff; }
 .language-picker option { color: #172033; background: #fff; }
+.tools { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-bottom: 14px; }
+.tools a {
+  padding: 7px 0 5px; color: rgba(255, 255, 255, .78); font-weight: 700; text-decoration: none; border-bottom: 3px solid transparent;
+}
+.tools a:hover { color: #fff; }
+.tools a[aria-current="page"] { color: #fff; border-bottom-color: #7fe0e6; }
 .tabs {
   display: flex; gap: 4px; width: fit-content; max-width: 100%; padding: 4px; margin: 2px 0 18px;
   background: rgba(3, 14, 22, .30); border: 1px solid rgba(255, 255, 255, .13); border-radius: 15px;
@@ -223,16 +229,16 @@ details[open].adv > summary::after, details[open].sgroup > summary::after { tran
 main.shell { padding-top: 18px; }
 .view { --pad: 22px; }
 #view-plan:not([hidden]), #view-whatif:not([hidden]) { display: grid; gap: 16px; }
-#form > .sec, .pcard, .wcard, .readout, .wicurve .curve, details.sgroup, .wiplan, .view > details.more {
+:is(#form, #ar-form) > .sec, .pcard, .wcard, .readout, .wicurve .curve, details.sgroup, .wiplan, .view > details.more {
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
 }
 
 /* ---------- Profile form */
-#form { counter-reset: sec; }
-#form > .sec { padding: 20px var(--pad) 22px; margin: 0 0 16px; }
+:is(#form, #ar-form) { counter-reset: sec; }
+:is(#form, #ar-form) > .sec { padding: 20px var(--pad) 22px; margin: 0 0 16px; }
 .sectitle { font-size: 1.14rem; font-weight: 800; margin: 0 0 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; line-height: 1.35; }
 /* Numbered badges come from a CSS counter, so localized titles stay untouched. */
-#form > .sec > .sectitle::before, #form > .sec > .sechead > .sectitle::before, #form > details.adv .advtitle::before {
+:is(#form, #ar-form) > .sec > .sectitle::before, :is(#form, #ar-form) > .sec > .sechead > .sectitle::before, #form > details.adv .advtitle::before {
   counter-increment: sec; content: counter(sec); flex: none; display: inline-flex; align-items: center; justify-content: center;
   width: 28px; height: 28px; border-radius: 9px; background: var(--accent-soft); color: var(--accent);
   font-size: .9rem; font-weight: 800; font-variant-numeric: tabular-nums;

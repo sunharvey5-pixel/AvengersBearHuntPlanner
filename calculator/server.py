@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AvengersBearHuntPlanner local HTTP server, using only the Python standard library.
+"""AvengersVersatileTool local HTTP server, using only the Python standard library.
 
 Development: python3 server.py [--open] [--port 9000]. Default access is loopback-only. The isolated macOS deployment uses start-calculator.command instead. Generated profiles/results live in data/store/bear.db; What-if requests do not persist. Administrator access requires the token in data/store/admin_token.txt, generated on first startup. Public trials must go through the restricted gateway rather than exposing this development server directly."""
 import argparse
@@ -875,7 +875,7 @@ def already_running(host, port):
 def main():
     global POOL, SLOTS, ADMIN_TOKEN, GATEWAY_TOKEN, DATA, DB_PATH, TOKEN_PATH
     os.umask(0o077)
-    ap = argparse.ArgumentParser(description="AvengersBearHuntPlanner local server")
+    ap = argparse.ArgumentParser(description="AvengersVersatileTool local server")
     ap.add_argument("--host", default="127.0.0.1", help="Loopback only by default; 0.0.0.0 also permits LAN access")
     ap.add_argument("--port", type=int, default=8787)
     ap.add_argument("--workers", type=int, default=max(1, min(2, (os.cpu_count() or 2) - 1)), help="Number of concurrent calculation workers")
@@ -913,7 +913,7 @@ def main():
     POOL = concurrent.futures.ProcessPoolExecutor(max_workers=args.workers, mp_context=multiprocessing.get_context("spawn"),
                                                   initializer=engine.watch_parent, initargs=(os.getpid(),))
     SLOTS = threading.BoundedSemaphore(args.workers * 2)
-    print("AvengersBearHuntPlanner started")
+    print("AvengersVersatileTool started")
     print(f"  Member page: {url}")
     print(f"  Administrator page: {url}admin#token={ADMIN_TOKEN}   (private; do not share)")
     if args.host in ("0.0.0.0", "::"):

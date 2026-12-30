@@ -1,4 +1,4 @@
-# AvengersBearHuntPlanner — Operator and Developer Guide
+# AvengersVersatileTool — Operator and Developer Guide
 
 The planner assigns heroes and Infantry/Cavalry/Archers to marches, produces a dispatch order for each wave, and provides a browser-side What-if simulator backed by server recalculation. By default (V8) it maximizes expected damage exactly on a 100-troop grid; the V7.3 robust allocator stays selectable with `objective` in `alliance.json`. Both live in `allocator.py`.
 
@@ -55,11 +55,23 @@ Percentages accept `8.1`, `8,1`, and sums such as `34+34`. Ambiguous grouping fo
 
 The damage curve replans at every point. At full capacity, stronger troops can replace weaker ones instead of incorrectly showing zero benefit. Every plotted point satisfies the configured joining-march and infantry minimums. Outside that range the chart and table show no damage estimate. The regular march planner can still suggest a fallback for members with fewer troops. The recommended plan has damage index 100.
 
+## ArenaAssistant
+
+The member page holds two tools, switched in the header without losing inputs: BearHuntPlanner and ArenaAssistant (`/#arena` opens it directly). Both are available in all 11 interface languages; the product names are not translated. ArenaAssistant recommends five heroes and their positions against one opponent lineup. It runs entirely in the browser: nothing is uploaded or saved, and it adds no calculation endpoint. Members copy Attack, Defense, Health and Conquest skill levels from the hero screen. Opponent stats are optional; blank ones are estimated from the member's five most developed heroes and the ratio of the two lineup Powers.
+
+- `static/arena-data.js`: 22 heroes (generations 1-3), their Conquest skills, and every assumption (`ASSUMPTIONS`, `VARIANTS`). Change calibration values only here.
+- `static/arena-engine.js`: the battle simulation and search; also runs in Node for tests.
+- `static/arena.js`, `arena.css`: the interface. Its markup is in `index.html` (ids start with `ar-`); `app.js` owns the header, tool switch, language menu and hero data.
+
+**Model.** 0.1-second steps; damage = Attack × skill % × troop-type advantage × bonuses × K / (K + Defense), with K equal to the opposing lineup's average Defense. The search screens every hero set, tries all 120 orders of the best 40, then plays random battles for 20 finalists. The best three are replayed with new random numbers, and again with the targeting order, cooldowns and Defense strength changed one at a time; that gives the range shown beside each win rate.
+
+**Not verified in-game.** Win rates are estimates and have not been compared with real battles. Skill values come from the fan site kingshotguide.com (read 2026-12-30). It lists no cooldowns, and no published source was found for basic attack speed, the time limit or the damage formula, so those are assumptions. The opening targets come from search excerpts of the Kingshot Fandom wiki. Per-skill gaps are listed as `guess` in the data file. Check these in the game first: which front position three enemies attack (and from whose viewpoint), the back-row order, skill cooldowns, and what happens when time runs out. **Copy battle** exports both lineups and the estimate, ready for the actual result to be added.
+
 ## Localization
 
 The member UI supports `zh` (Simplified Chinese), `zh-Hant` (Traditional Chinese), `en`, `es`, `id`, `de`, `ru`, `ja`, `ko`, `pt` (Brazilian Portuguese), and `ar`; the language menu labels the two Chinese options 简体中文 and 繁體中文. Browsers set to zh-TW, zh-HK, zh-MO, or zh-Hant open in Traditional Chinese; other Chinese settings open in Simplified Chinese. Arabic sets `dir="rtl"` and mirrors the layout, while the damage chart, sliders and signed numbers stay left to right; Arabic numbers use the digits 0-9. Hero names outside Chinese use the verified English game names. It detects the browser language and otherwise falls back to English. Language changes preserve in-memory inputs and plans. The interface follows the system light/dark preference.
 
-Base English/Chinese UI strings live in `static/app.js`; the other eight languages live in `static/locales.js`, one row per key in the order es, id, de, ru, ja, ko, pt, ar. `static/i18n.js` translates server messages using `_i18n` keys and arguments, with compatibility for older bilingual messages. Canonical hero names use English outside Chinese. Chinese translations and compatibility assertions intentionally remain in source. Traditional Chinese is converted in the browser from the Simplified text (`toHant` in `static/i18n.js`: a reviewed character table plus phrase fixes for context-dependent characters and Taiwan wording, such as 出征, 複製, 預設, 資料); `tests/test_i18n.py` fails when Chinese text uses a character not yet reviewed there. Traditional hero and skill names are converted the same way and have not been checked against the game's Traditional Chinese client.
+Base English/Chinese UI strings live in `static/app.js` and `static/arena.js`; the other eight languages live in `static/locales.js`, one row per key in the order es, id, de, ru, ja, ko, pt, ar. `static/i18n.js` translates server messages using `_i18n` keys and arguments, with compatibility for older bilingual messages. Canonical hero names use English outside Chinese. Chinese translations and compatibility assertions intentionally remain in source. Traditional Chinese is converted in the browser from the Simplified text (`toHant` in `static/i18n.js`: a reviewed character table plus phrase fixes for context-dependent characters and Taiwan wording, such as 出征, 複製, 預設, 資料); `tests/test_i18n.py` fails when Chinese text uses a character not yet reviewed there. Traditional hero and skill names are converted the same way and have not been checked against the game's Traditional Chinese client.
 
 The administrator interface, exports, CLI output, launchers, and configuration descriptions use English.
 
@@ -103,4 +115,4 @@ Tables: `submissions`, `marches`, `member_pins`, and `feedback`. Views: `latest_
 
 For isolated deployment, rerun a launcher after edits to rebuild copied files. The direct development server rereads configuration on calculation requests.
 
-Run `python3 -m unittest discover -s tests` here. The 92-test suite covers the exact V8 solver (brute-force agreement, browser/server parity), V7.3 model equivalence, constraints, stat conversion, rounding, browser/server replanning, localization, input parsing, CSV injection, save codes, malformed requests, real gateway routing, resource limits, storage quotas, and file modes. Node.js and Caddy enable their integration checks.
+Run `python3 -m unittest discover -s tests` here. The 122-test suite covers the arena simulation and search, the exact V8 solver (brute-force agreement, browser/server parity), V7.3 model equivalence, constraints, stat conversion, rounding, browser/server replanning, localization, input parsing, CSV injection, save codes, malformed requests, real gateway routing, resource limits, storage quotas, and file modes. Node.js and Caddy enable their integration checks.

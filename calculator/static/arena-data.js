@@ -1,0 +1,157 @@
+"use strict";
+// Arena hero data and every modeling assumption. Hero names, types and portraits come from heroes.json through /api/meta.
+// Source: kingshotguide.com/heroes/<id> (Amane is listed there as "mikoto"), read on 2026-12-30. It is a fan site: nothing here
+// has been checked in-game yet, so every skill counts as unverified. The site lists no cooldowns and few targeting rules.
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.ArenaData = api;
+})(typeof self !== "undefined" ? self : this, function () {
+  const ASSUMPTIONS = {
+    step: 0.1,            // Simulation step in seconds.
+    timeLimit: 90,        // Unknown in-game limit. A timeout counts as an attacker loss (timeoutScore).
+    timeoutScore: 0,
+    attackInterval: 1,    // Seconds between basic attacks at +0% attack speed, for every hero.
+    attackMultiplier: 1,  // Basic attack damage as a multiple of Attack.
+    cooldown: [8, 6, 6, 10],  // Skill 1, 2, 3 and exclusive-gear skill, when the source gives no interval.
+    firstCast: 0.5,       // The first cast comes after this share of the cooldown.
+    cooldownScale: 1,
+    counter: 0.10,        // Infantry > Cavalry > Archers > Infantry (kingshotguides.com arena guide).
+    critDamage: 1.5,
+    defenseScale: 1,      // Damage taken = K / (K + Defense), K = defenseScale * average Defense of the opposing lineup.
+    // Slots, seen from the owner's side: 0 front left, 1 front right, 2 back left, 3 back middle, 4 back right.
+    // Front right starts under attack from three enemies and front left from two; the back row falls right to left
+    // (Fandom wiki search excerpts only; the viewpoint of left/right is unconfirmed).
+    targets: [[1, 0, 4, 3, 2], [0, 1, 4, 3, 2], [1, 0, 4, 3, 2], [1, 0, 4, 3, 2], [0, 1, 4, 3, 2]],
+  };
+  // Changed one at a time to show how much a result depends on the assumptions.
+  const mirrored = [[1, 0, 2, 3, 4], [0, 1, 2, 3, 4], [1, 0, 2, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4]];
+  const VARIANTS = [
+    { targets: mirrored }, { cooldownScale: 0.7 }, { cooldownScale: 1.4 }, { defenseScale: 0.5 }, { defenseScale: 2 },
+  ];
+
+  // Level tables hold Lv1-Lv5 percentages. An effect value is a number or the name of a level table.
+  // Active effects: dmg, stun, silence, amp (target takes more damage), slow, weaken (target Attack), heal, buff, either.
+  // Enemy targets: one, area (target plus its row), splash (the rest of its row), all. Ally targets: self, weakest, allies.
+  // Passive effects: stat, rescue (one-time heal), struck (stacks when hit), every (each N basic attacks), onhit (each basic attack).
+  // with: n casts the skill together with skill n. guess lists details that the source leaves open and that were filled in here.
+  const D = (v, to, more) => Object.assign({ t: "dmg", v, to }, more);
+  const stat = (name, v, more) => ({ t: "stat", stat: name, v, to: "self", ...more });
+  const active = (name, lv, effects, more) => ({ name, lv, active: true, effects, ...more });
+  const passive = (name, lv, effects, more) => ({ name, lv, active: false, effects, ...more });
+  const up30 = [10, 15, 20, 25, 30], up24 = [8, 12, 16, 20, 24], spd30 = up30;
+
+  const HEROES = {
+    zoe: { stats: [2043, 2664, 39960], skills: [
+      active("Shield Strike", { d: [60, 66, 72, 78, 84], a: up30 }, [{ t: "amp", v: "a", s: 2, to: "one" }, D("d", "one", { hits: 4, every: 0.5 })]),
+      passive("Agony Rush", { h: [20, 25, 30, 35, 40] }, [{ t: "rescue", v: "h", below: 50 }]),
+      passive("Holy Might", { s: [3, 4, 5, 6, 7] }, [stat("spd", "s", { to: "allies" })]),
+    ], gear: passive("Death or Glory", { a: up24 }, [stat("atk", "a", { when: "rescued" })]) },
+    helga: { stats: [1873, 2220, 36630], skills: [
+      active("Antler Assault", { d: [160, 176, 192, 208, 224] }, [D("d", "area"), { t: "stun", s: 1, to: "area" }]),
+      active("Spear Charge", { d: [150, 165, 180, 195, 210] }, [D("d", "one")]),
+      passive("Fury", { a: [4, 6, 8, 10, 12] }, [{ t: "struck", stat: "atk", v: "a", chance: 10, s: 3, max: 5 }]),
+    ], gear: passive("Valiant Fury", { d: up30 }, [stat("dmg", "d")]) },
+    amadeus: { stats: [2128, 2220, 41624], skills: [
+      active("Combo Slash", { d: [160, 176, 192, 208, 224] }, [D("d", "area", { hits: 3, every: 0.5 })], { guess: "launch time not modeled" }),
+      passive("Arcane Swordship", { d: [15, 17, 19, 21, 23] }, [{ t: "onhit", effect: D("d", "area") }]),
+      passive("Onslaught", { a: [16, 24, 32, 40, 48] }, [stat("atk", "a", { below: 50 })]),
+    ], gear: passive("Double Parry", { r: up30 }, [stat("red", "r")]) },
+    eric: { stats: [2554, 3330, 49950], skills: [
+      active("Ground Shock", { d: [120, 132, 144, 156, 168] }, [D("d", "one"), { t: "slow", v: 50, s: 4, to: "one" }]),
+      passive("Veterancy", { c: [8, 10, 12, 14, 16] }, [{ t: "struck", stat: "def", v: 20, chance: "c", s: 2, max: 5 }]),
+      active("Hammer of Justice", { d: [80, 88, 96, 104, 112] }, [D("d", "area"), { t: "stun", s: 1, chance: 30, to: "area" }]),
+    ], gear: passive("Blessed Hammer", { d: up30 }, [stat("dmg", "d")]) },
+    howard: { stats: [2220, 2157, 12942], skills: [
+      active("Shielded Strike", { d: [200, 220, 240, 260, 280] }, [D("d", "area")]),
+      passive("Joint Defense", { f: [5, 7.5, 10, 12.5, 15] }, [stat("def", "f", { to: "allies" })]),
+      passive("Shield Block", { r: up30 }, [stat("red", "r")]),
+    ] },
+    forrest: { stats: [1106, 2220, 21644], skills: [
+      active("Axe Whirl", { d: [80, 88, 96, 104, 110] }, [D("d", "area", { hits: 6, every: 0.5 })]),
+      passive("Razor Sharp", { d: up30 }, [stat("dmg", "d")]),
+    ] },
+    seth: { stats: [1106, 2220, 21644], skills: [
+      active("Hammer Burn", { d: [200, 220, 240, 260, 280] }, [D("d", "area")]),
+      passive("Armor Enhancement", { r: up30 }, [stat("red", "r")]),
+    ] },
+    jabel: { stats: [2220, 2220, 22200], skills: [
+      active("Gallant Throw", { d: [180, 198, 216, 234, 252] }, [D("d", "area"), { t: "stun", s: 1.5, to: "area" }]),
+      active("Brave the Storm", { d: [150, 165, 180, 195, 210] }, [D("d", "one")]),
+      passive("Persistence", { s: [20, 30, 40, 50, 60] }, [stat("spd", "s", { below: 50 })]),
+    ], gear: passive("Crimson Spirit", { d: up30 }, [stat("dmg", "d")]) },
+    hilde: { stats: [2664, 2220, 26640], skills: [
+      active("Rejuvenating Plea", { h: [200, 220, 240, 260, 280] }, [{ t: "heal", v: "h", to: "allies" }]),
+      active("Redeemer", { h: [100, 110, 120, 130, 140] }, [{ t: "heal", v: "h", to: "weakest" }]),
+      active("Intimidation", { d: [140, 154, 168, 182, 196] }, [D("d", "one"), { t: "stun", s: 1, to: "one" }]),
+    ], gear: passive("Holy Invocation", { h: [30, 40, 50, 60, 70] }, [stat("heal", "h")]) },
+    petra: { stats: [3330, 3330, 33300], skills: [
+      active("Dichotomy", { d: [270, 297, 324, 351, 378] }, [D("d", "one"),
+        { t: "either", p: 50, a: { t: "weaken", v: 20, s: 2, to: "one" }, b: { t: "stun", s: 1.5, to: "one" } }], { guess: "even odds" }),
+      active("Change of Fate", { d: [50, 55, 60, 65, 70] }, [D("d", "one", { lo: 5, hi: 600 })], { guess: "uniform roll" }),
+      active("Turn Card", { h: [100, 110, 120, 130, 140] }, [{ t: "heal", v: "h", to: "weakest", lo: 5, hi: 400 }], { guess: "uniform roll; weakest ally" }),
+    ], gear: passive("Weighted Deck", { l: [30, 60, 90, 120, 150] }, [stat("luck", "l")], { guess: "adds to the upper roll limit" }) },
+    chenko: { stats: [2073, 2304, 13824], skills: [
+      active("Burst Fire", { d: [55, 60, 65, 70, 75] }, [D("d", "area", { hits: 4, every: 0.5 })]),
+      passive("Defense Upgrade", { f: [25, 37.5, 50, 62.5, 70] }, [stat("def", "f")]),
+      passive("Weapon Upgrade", { a: up24 }, [stat("atk", "a")]),
+    ] },
+    fahd: { stats: [2220, 2157, 12942], skills: [
+      active("Sandstorm", { w: [1, 2, 3, 4, 5] }, [{ t: "weaken", v: "w", s: 2, to: "all" }]),
+      active("Eagle Wings", { a: [15, 20, 25, 30, 35] }, [{ t: "buff", stat: "atk", v: "a", s: 2, to: "allies" }], { with: 0, guess: "nearby = whole team" }),
+      passive("Dune General", { s: spd30 }, [stat("spd", "s")]),
+    ] },
+    gordon: { stats: [2157, 2220, 13320], skills: [
+      active("BBQ Feast", { h: [200, 220, 240, 260, 280], a: [5, 5.5, 6, 6.5, 7] },
+        [{ t: "heal", v: "h", to: "allies" }, { t: "buff", stat: "atk", v: "a", s: 4, to: "allies" }]),
+      passive("Culinary Chaos", { r: up30 }, [stat("red", "r")]),
+      active("Emergency Snack", { h: [50, 55, 60, 65, 70] }, [{ t: "heal", v: "h", to: "self" }], { cd: 5 }),
+    ] },
+    edwin: { stats: [1442, 2220, 14430], skills: [
+      active("Shrapnel Load", { d: [140, 154, 168, 182, 196] }, [D("d", "area")]),
+      active("Detonate", { c: [10, 15, 15, 20, 20], s: [0.5, 0.5, 1, 1, 1.5] }, [{ t: "stun", s: "s", chance: "c", to: "area" }], { with: 0 }),
+    ] },
+    marlin: { stats: [3235, 2220, 19980], skills: [
+      active("Tidal Rush", { d: [200, 220, 240, 260, 280] }, [D("d", "area"), { t: "stun", s: 1.5, to: "area" }], { guess: "immobilize = stun" }),
+      active("Fermented Blow", { d: [50, 55, 60, 65, 70] }, [D("d", "area")]),
+      passive("Lucky Hit", { n: [8, 7, 7, 6, 5], s: [0.2, 0.2, 0.4, 0.4, 0.5] }, [{ t: "every", n: "n", effect: { t: "stun", s: "s", to: "one" } }]),
+    ], gear: passive("Servant of Wine", { h: [5, 7.5, 10, 12.5, 15] }, [{ t: "onhit", effect: { t: "heal", v: "h", to: "weakest" } }]) },
+    saul: { stats: [2697, 2220, 16650], skills: [
+      active("Rapidfire", { d: [55, 60, 65, 70, 75] }, [D("d", "one", { hits: 3, every: 0.5 }), { t: "stun", s: 2, to: "one" }], { guess: "3 hits" }),
+      passive("Final Prayer", { f: [50, 75, 100, 125, 150] }, [stat("def", "f", { below: 50 })]),
+      passive("Superior Techniques", { s: spd30 }, [stat("spd", "s")]),
+    ], gear: passive("Fearless Advance", { a: [6, 12, 16, 20, 24] }, [stat("atk", "a")]) },
+    jaeger: { stats: [4045, 3330, 24974], skills: [
+      active("Fatal Attraction", { d: [160, 176, 192, 208, 224] }, [D("d", "area"), { t: "stun", s: 2, to: "area" }]),
+      active("Game of Chance", { d: [220, 240, 260, 280, 300] }, [{ t: "either", p: 50, a: D("d", "one"), b: { t: "heal", v: 50, to: "foe" } }], { guess: "even odds" }),
+      active("Rumormonger", { a: up30 }, [{ t: "amp", v: "a", s: 3, to: "one" }], { guess: "single target" }),
+    ], gear: active("Sound of Silence", { s: [3, 3.5, 4, 4.5, 5] }, [{ t: "silence", s: "s", to: "one" }, D(300, "one")]) },
+    amane: { stats: [2157, 2220, 13320], skills: [
+      active("Sakura Blossom", { a: [1.5, 2, 2.5, 3, 3.5], s: [2.5, 3, 3.5, 4, 4.5] },
+        [{ t: "buff", stat: "atk", v: "a", s: 4, to: "allies" }, { t: "buff", stat: "spd", v: "s", s: 4, to: "allies" }]),
+      active("Fire Sigil", { d: [150, 165, 180, 195, 210] }, [D("d", "one")]),
+      passive("Divine Melody", { s: [1, 2, 3, 4, 5] }, [{ t: "every", n: 3, effect: { t: "grow", stat: "spd", v: "s" } }]),
+    ] },
+    yeonwoo: { stats: [2304, 2073, 12438], skills: [
+      active("Petalbloom", { b: [125, 137.5, 150, 162.5, 175], c: [150, 165, 180, 195, 210] },
+        [D(100, "area"), D("b", "area", { delay: 0.5 }), D("c", "area", { delay: 1 })], { guess: "waves hit the target's row" }),
+      active("Falling Swallow", { d: [100, 110, 120, 130, 140], s: [30, 35, 40, 45, 50] }, [D("d", "one"), { t: "slow", v: "s", s: 2, to: "one" }]),
+      passive("Twin Fangs", { a: up24 }, [stat("atk", "a")]),
+    ] },
+    quinn: { stats: [2304, 2073, 12438], skills: [
+      active("Headshot", { d: [400, 440, 480, 520, 560] }, [D("d", "one")]),
+      passive("Quick Shot", { s: spd30 }, [stat("spd", "s")]),
+      passive("Natural Selection", { d: up30 }, [stat("dmg", "d")]),
+    ] },
+    diana: { stats: [2304, 2073, 12438], skills: [
+      active("Incendiary Arrows", { d: [210, 230, 250, 270, 290], a: [70, 77, 84, 91, 98] }, [D("d", "one"), D("a", "splash")]),
+      passive("Sharpshooter", { s: spd30 }, [stat("spd", "s")]),
+      passive("Deadly Strike", { c: [7, 10, 13, 16, 20] }, [stat("crit", "c")], { guess: "critical damage x1.5" }),
+    ] },
+    olive: { stats: [1752, 2220, 10822], skills: [
+      active("Rain of Arrows", { d: [180, 198, 216, 234, 252] }, [D("d", "area")]),
+      active("Target Lock", { a: up30 }, [{ t: "amp", v: "a", s: 3, to: "one" }], { guess: "lasts 3s" }),
+    ] },
+  };
+  return { ASSUMPTIONS, VARIANTS, HEROES, verified: false, source: "https://kingshotguide.com/heroes" };
+});

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AvengersBearHuntPlanner calculation engine, using only the Python standard library.
+"""AvengersVersatileTool calculation engine, using only the Python standard library.
 
 Validates member input, assigns distinct-type heroes under the configured rally rules, converts optional own-rally stats, and runs the troop allocator: by default (alliance objective "expected", V8) the exact maximum of expected damage on a 100-troop grid; objective "robust" runs the V7.3 robust allocator. Joining rallies use an alliance-approved lead or send troops with no heroes; own-rally Auto selection preserves needed joining leaders. Capacity fillers do not contribute joining lead skills. Own-rally stat factors are member F / reference F, where F=(1+attack%)(1+lethality%)(1+rally skill%)*pet multiplier; joining rallies have S=1. The robust plan is rounded to hundreds and polished; either plan is returned with bilingual guidance and the browser simulation model. The fast solver preserves the reference operation order; tests compare bit-for-bit behavior when all stat factors equal 1."""
 import json

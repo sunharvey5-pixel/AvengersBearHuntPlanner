@@ -17,7 +17,8 @@ MAX_JSON_NODES = 3000
 
 def public_paths(static):
     files = {"/", "/index.html", "/api/meta"}
-    files.update("/static/" + name for name in ("style.css", "app.js", "model.js", "numbers.js", "i18n.js", "locales.js"))
+    files.update("/static/" + name for name in ("style.css", "app.js", "model.js", "numbers.js", "i18n.js", "locales.js",
+                                            "arena.css", "arena.js", "arena-data.js", "arena-engine.js"))
     files.update("/static/heroes/" + p.name for p in Path(static, "heroes").glob("*.png")
                  if p.name.isascii() and all(c.isalnum() or c in "_.-" for c in p.name))
     return files

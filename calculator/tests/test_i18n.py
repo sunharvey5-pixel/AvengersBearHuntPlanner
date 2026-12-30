@@ -33,11 +33,16 @@ class TestLanguages(unittest.TestCase):
     def test_ui_catalog_keys_and_parameters(self):
         result = self.js("""
 const fs=require('fs'), vm=require('vm');
-const src=fs.readFileSync('./static/app.js','utf8');
-const raw=src.slice(src.indexOf('const T = ')+10,src.indexOf('\\n\\n  const I18N'));
-const base=vm.runInNewContext('('+raw.replace(/;\\s*$/,'')+')').en;
+const base={}, shape=[];
+for(const file of ['app','arena']) {
+  const src=fs.readFileSync('./static/'+file+'.js','utf8');
+  const raw=src.slice(src.indexOf('const T = ')+10,src.indexOf('\\n\\n  const I18N'));
+  const T=vm.runInNewContext('('+raw.replace(/;\\s*$/,'')+')');
+  if(Object.keys(T.zh).sort().join()!==Object.keys(T.en).sort().join()) shape.push(file+': zh and en keys differ');
+  Object.assign(base,T.en);
+}
 const params=s=>Array.from(s.matchAll(/\\{([^}]+)\\}/g),m=>m[1]).sort().join(',');
-const failures=[];
+const failures=shape;
 for(const code of require('./static/locales.js').codes) for(const [key,text] of Object.entries(base)) {
   if(!I.ui[code][key]) failures.push(code+': missing '+key);
   else if(params(text)!==params(I.ui[code][key])) failures.push(code+': parameters '+key);
@@ -144,9 +149,11 @@ console.log(JSON.stringify(failures));
         han = re.compile(r"[\u3400-\u9fff]")
         texts = self.js("""
 const fs=require('fs'), vm=require('vm');
-const src=fs.readFileSync('./static/app.js','utf8');
-const raw=src.slice(src.indexOf('const T = ')+10,src.indexOf('\\n\\n  const I18N'));
-console.log(JSON.stringify(Object.values(vm.runInNewContext('('+raw.replace(/;\\s*$/,'')+')').zh)));
+console.log(JSON.stringify(['app','arena'].flatMap(file=>{
+  const src=fs.readFileSync('./static/'+file+'.js','utf8');
+  const raw=src.slice(src.indexOf('const T = ')+10,src.indexOf('\\n\\n  const I18N'));
+  return Object.values(vm.runInNewContext('('+raw.replace(/;\\s*$/,'')+')').zh);
+})));
 """) + ["语言"]  # app.js sets T.zh.language at startup.
         for file in ("engine.py", "server.py"):
             texts += [n.value for n in ast.walk(ast.parse((ROOT / file).read_text(encoding="utf-8")))
